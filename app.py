@@ -7,7 +7,11 @@ import streamlit as st
 
 from study_forge.config import get_settings
 from study_forge.evaluation.answer_evaluator import evaluate_answer
-from study_forge.generator.flashcards import generate_flashcards
+from study_forge.generator.flashcards import (
+    format_flashcards_anki,
+    format_flashcards_csv,
+    generate_flashcards,
+)
 from study_forge.generator.llm import LLMClientError, check_ollama_health
 from study_forge.generator.questions import generate_exam_questions
 from study_forge.generator.summaries import extract_formulas, generate_concept_summary
@@ -282,6 +286,8 @@ with tab_generate:
                         temperature=temperature,
                         settings=settings,
                     )
+                    st.session_state["flashcard_csv"] = format_flashcards_csv(deck)
+                    st.session_state["flashcard_anki"] = format_flashcards_anki(deck)
                     lines = [f"# Flashcards: {deck.topic}", ""]
                     for i, card in enumerate(deck.cards, start=1):
                         lines.append(f"### Card {i} ? *{card.source_ref}*")
@@ -336,12 +342,31 @@ with tab_generate:
                 )
                 st.divider()
             st.markdown(st.session_state["study_output"])
-            st.download_button(
-                "Download Study Pack (.md)",
-                data=st.session_state["study_output"],
-                file_name=st.session_state.get("study_filename", "study_pack.md"),
-                mime="text/markdown",
-            )
+            dl_cols = st.columns([1.2, 1, 1])
+            with dl_cols[0]:
+                st.download_button(
+                    "Download Study Pack (.md)",
+                    data=st.session_state["study_output"],
+                    file_name=st.session_state.get("study_filename", "study_pack.md"),
+                    mime="text/markdown",
+                )
+            base_stem = Path(st.session_state.get("study_filename", "study_pack.md")).stem
+            if st.session_state.get("flashcard_csv"):
+                with dl_cols[1]:
+                    st.download_button(
+                        "Flashcards (.csv)",
+                        data=st.session_state["flashcard_csv"],
+                        file_name=f"{base_stem}_anki.csv",
+                        mime="text/csv",
+                    )
+            if st.session_state.get("flashcard_anki"):
+                with dl_cols[2]:
+                    st.download_button(
+                        "Anki Import (.txt)",
+                        data=st.session_state["flashcard_anki"],
+                        file_name=f"{base_stem}_anki.txt",
+                        mime="text/plain",
+                    )
 
 with tab_evaluate:
     st.markdown('<div class="sf-section-title">Answer Evaluation</div>', unsafe_allow_html=True)
