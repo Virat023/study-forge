@@ -6,7 +6,11 @@ from pathlib import Path
 
 from study_forge.config import get_settings
 from study_forge.evaluation.answer_evaluator import evaluate_answer
-from study_forge.generator.flashcards import generate_flashcards
+from study_forge.generator.flashcards import (
+    format_flashcards_anki,
+    format_flashcards_csv,
+    generate_flashcards,
+)
 from study_forge.generator.llm import LLMClientError, check_ollama_health, generate_text
 from study_forge.generator.questions import generate_exam_questions
 from study_forge.generator.summaries import extract_formulas, generate_concept_summary
@@ -78,7 +82,13 @@ def build_parser() -> argparse.ArgumentParser:
     gen_parser.add_argument("--short-count", type=int, default=3, help="Short-answer question count")
     gen_parser.add_argument("--long-count", type=int, default=2, help="Long-answer question count")
     gen_parser.add_argument("--model", default=None, help="Override Ollama model name")
-    gen_parser.add_argument("--output", type=Path, default=None, help="Optional Markdown output path")
+    gen_parser.add_argument(
+        "--format",
+        choices=["md", "csv", "anki"],
+        default="md",
+        help="Output format (md default; csv and anki apply to flashcards)",
+    )
+    gen_parser.add_argument("--output", type=Path, default=None, help="Optional output file path")
 
     eval_parser = subparsers.add_parser("evaluate", help="Evaluate a practice answer and optionally log score")
     eval_parser.add_argument("--topic", required=True, help="Topic name")
@@ -166,13 +176,18 @@ def main(argv: list[str] | None = None) -> int:
                     model=args.model,
                     settings=settings,
                 )
-                lines = [f"# Flashcards: {deck.topic}", ""]
-                for idx, card in enumerate(deck.cards, start=1):
-                    lines.append(f"## Card {idx} ({card.source_ref})")
-                    lines.append(f"- **Front:** {card.front}")
-                    lines.append(f"- **Back:** {card.back}")
-                    lines.append("")
-                rendered = "\n".join(lines).strip()
+                if args.format == "csv":
+                    rendered = format_flashcards_csv(deck)
+                elif args.format == "anki":
+                    rendered = format_flashcards_anki(deck)
+                else:
+                    lines = [f"# Flashcards: {deck.topic}", ""]
+                    for idx, card in enumerate(deck.cards, start=1):
+                        lines.append(f"## Card {idx} ({card.source_ref})")
+                        lines.append(f"- **Front:** {card.front}")
+                        lines.append(f"- **Back:** {card.back}")
+                        lines.append("")
+                    rendered = "\n".join(lines).strip()
             else:
                 qset = generate_exam_questions(
                     doc,

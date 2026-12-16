@@ -91,3 +91,33 @@ def generate_flashcards(
         )
 
     return FlashcardDeck(topic=clean_topic, cards=cards[:card_count])
+
+def _sanitize_anki_field(value: str) -> str:
+    # Replace tabs and normalize newlines so Anki tab-delimited imports stay one note per row
+    collapsed = " ".join(part.strip() for part in value.replace("\t", " ").splitlines() if part.strip())
+    return collapsed
+
+
+def format_flashcards_csv(deck: FlashcardDeck) -> str:
+    import csv
+    import io
+
+    buf = io.StringIO()
+    writer = csv.writer(buf, lineterminator="\n")
+    writer.writerow(["front", "back", "topic", "source_ref"])
+    for card in deck.cards:
+        writer.writerow([card.front, card.back, deck.topic, card.source_ref])
+    return buf.getvalue().strip()
+
+
+def format_flashcards_anki(deck: FlashcardDeck, *, include_headers: bool = True) -> str:
+    lines: list[str] = []
+    if include_headers:
+        lines.append("#separator:tab")
+        lines.append("#html:false")
+    for card in deck.cards:
+        front = _sanitize_anki_field(card.front)
+        back = _sanitize_anki_field(card.back)
+        tag = _sanitize_anki_field(f"{deck.topic} :: {card.source_ref}")
+        lines.append(f"{front}\t{back}\t{tag}")
+    return "\n".join(lines).strip()

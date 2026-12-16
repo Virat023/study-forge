@@ -100,8 +100,7 @@ def test_cli_evaluate_with_scoped_file_and_record(tmp_path: Path, monkeypatch, c
     from study_forge.tracker import load_mastery
 
     pdf_path = _make_sample_pdf(tmp_path / "os_unit.pdf")
-    mastery_file = tmp_path / "mastery.json"
-    test_settings = Settings(mastery_path=mastery_file)
+    test_settings = Settings(data_dir=tmp_path)
     captured_docs: list[str] = []
 
     def fake_evaluate(
@@ -162,6 +161,6 @@ def test_cli_evaluate_with_scoped_file_and_record(tmp_path: Path, monkeypatch, c
     assert "Banker algorithm" in captured_docs[0]
     assert "Virtual Memory" not in captured_docs[0]
 
-    records = load_mastery(mastery_path=mastery_file)
+    records = load_mastery(settings=test_settings)
     assert "Deadlocks" in records
     assert records["Deadlocks"].last_score == 85.0
