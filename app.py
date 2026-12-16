@@ -11,14 +11,14 @@ from study_forge.generator.flashcards import generate_flashcards
 from study_forge.generator.llm import LLMClientError, check_ollama_health
 from study_forge.generator.questions import generate_exam_questions
 from study_forge.generator.summaries import extract_formulas, generate_concept_summary
-from study_forge.ingestion.document_loader import LoadedDocument, load_document
+from study_forge.ingestion.document_loader import LoadedDocument, load_documents
 from study_forge.tracker import build_revision_plan, load_mastery, record_attempt
 
 
-st.set_page_config(page_title="StudyForge", page_icon="📘", layout="wide")
+st.set_page_config(page_title="StudyForge", page_icon="??", layout="wide")
 settings = get_settings()
 
-st.title("StudyForge — Local-First Exam Revision Assistant")
+st.title("StudyForge ? Local-First Exam Revision Assistant")
 st.caption("Source-grounded summaries, formulas, flashcards, exam questions, answer evaluation, and mastery tracking.")
 
 with st.sidebar:
@@ -38,29 +38,66 @@ with st.sidebar:
         st.error(health_msg)
 
     st.divider()
-    st.subheader("Upload Study Material")
-    uploaded_file = st.file_uploader(
-        "PDF, Markdown, or TXT",
+    st.subheader("Upload & Scope Material")
+    uploaded_files = st.file_uploader(
+        "PDF, Markdown, or TXT (one or more)",
         type=["pdf", "md", "markdown", "txt"],
+        accept_multiple_files=True,
+    )
+    page_range_input = st.text_input(
+        "PDF Page Range (Optional)",
+        placeholder="e.g., 1-4, 7, 10-12",
+        help="1-based page numbers or ranges applied to uploaded PDFs.",
+    )
+    syllabus_input = st.text_input(
+        "Syllabus Topics (Optional)",
+        placeholder="e.g., Deadlocks, Semaphores",
+        help="Comma-separated syllabus keywords to filter relevant sections/pages.",
     )
 
 loaded_doc: LoadedDocument | None = None
-if uploaded_file is not None:
-    suffix = Path(uploaded_file.name).suffix.lower() or ".txt"
-    with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
-        tmp.write(uploaded_file.getbuffer())
-        tmp_path = Path(tmp.name)
-    try:
-        loaded_doc = load_document(tmp_path)
-        loaded_doc.source_name = uploaded_file.name
-        st.success(
-            f"Loaded **{uploaded_file.name}** ({loaded_doc.file_type.upper()}, "
-            f"{len(loaded_doc.chunks)} chunks)"
-        )
-    except Exception as exc:
-        st.error(f"Could not load document: {exc}")
-    finally:
-        tmp_path.unlink(missing_ok=True)
+if uploaded_files:
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        tmp_paths: list[Path] = []
+        seen_names: dict[str, int] = {}
+        for uf in uploaded_files:
+            base_name = Path(uf.name).name
+            count = seen_names.get(base_name, 0)
+            seen_names[base_name] = count + 1
+            safe_name = (
+                f"{Path(base_name).stem}_{count}{Path(base_name).suffix}"
+                if count > 0
+                else base_name
+            )
+            dest = Path(tmp_dir) / safe_name
+            dest.write_bytes(uf.getbuffer())
+            tmp_paths.append(dest)
+
+        try:
+            loaded_doc = load_documents(
+                tmp_paths,
+                pages=page_range_input.strip() or None,
+                syllabus_topics=syllabus_input.strip() or None,
+            )
+            file_label = (
+                uploaded_files[0].name
+                if len(uploaded_files) == 1
+                else f"{len(uploaded_files)} files ({loaded_doc.source_name})"
+            )
+            st.success(
+                f"Loaded **{file_label}** ({len(loaded_doc.chunks)} scoped chunks)"
+            )
+            with st.expander("Preview Scoped Context Chunks"):
+                for chunk in loaded_doc.chunks[:10]:
+                    loc = (
+                        f"Page {chunk.page_number}"
+                        if chunk.page_number is not None
+                        else chunk.section_title
+                    )
+                    st.markdown(f"**[{chunk.chunk_id}] {chunk.source_name} ? {loc}**")
+                    st.caption(chunk.text[:240] + ("..." if len(chunk.text) > 240 else ""))
+        except Exception as exc:
+            st.error(f"Could not load document(s): {exc}")
 
 tab_generate, tab_evaluate, tab_mastery = st.tabs(
     ["Generate Study Pack", "Evaluate Practice Answer", "Mastery & Revision Plan"]
@@ -86,7 +123,7 @@ with tab_generate:
 
     if st.button("Generate", type="primary"):
         if loaded_doc is None:
-            st.warning("Upload a PDF, Markdown, or TXT file in the sidebar first.")
+            st.warning("Upload one or more PDF, Markdown, or TXT files in the sidebar first.")
         else:
             try:
                 with st.spinner("Generating source-grounded study material locally..."):
@@ -117,7 +154,7 @@ with tab_generate:
                         )
                         lines = [f"# Flashcards: {deck.topic}", ""]
                         for i, card in enumerate(deck.cards, start=1):
-                            lines.append(f"### Card {i} — *{card.source_ref}*")
+                            lines.append(f"### Card {i} ? *{card.source_ref}*")
                             lines.append(f"- **Front:** {card.front}")
                             lines.append(f"- **Back:** {card.back}")
                             lines.append("")
@@ -215,7 +252,7 @@ with tab_mastery:
             for rec in records.values()
         ]
         df = pd.DataFrame(rows)
-        st.dataframe(df, use_container_width=True, hide_index=True)
+        st.dataframe(df, width="stretch", hide_index=True)
         st.bar_chart(df.set_index("Topic")[["Average (%)", "Best (%)"]])
     else:
         st.info("No mastery scores recorded yet. Evaluate a practice answer or run `study-forge score`.")
@@ -226,7 +263,7 @@ with tab_mastery:
     if plan:
         for item in plan:
             st.write(
-                f"**#{item.priority} {item.topic}** — Avg `{item.average_score}%`, Last `{item.last_score}%`: "
+                f"**#{item.priority} {item.topic}** ? Avg `{item.average_score}%`, Last `{item.last_score}%`: "
                 f"{item.suggested_action}"
             )
     else:

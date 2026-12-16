@@ -10,7 +10,7 @@ from study_forge.generator.flashcards import generate_flashcards
 from study_forge.generator.llm import LLMClientError, check_ollama_health, generate_text
 from study_forge.generator.questions import generate_exam_questions
 from study_forge.generator.summaries import extract_formulas, generate_concept_summary
-from study_forge.ingestion.document_loader import load_document
+from study_forge.ingestion.document_loader import load_documents
 from study_forge.tracker import build_revision_plan, load_mastery, record_attempt
 
 
@@ -23,10 +23,30 @@ def _write_or_print(text: str, output: Path | None, label: str) -> None:
         print(text.strip())
 
 
+def _add_scope_args(subparser: argparse.ArgumentParser) -> None:
+    subparser.add_argument(
+        "--extra-files",
+        nargs="*",
+        type=Path,
+        default=[],
+        help="Additional PDF, MD, or TXT files to combine into study context",
+    )
+    subparser.add_argument(
+        "--pages",
+        default=None,
+        help="1-based PDF page range filter (e.g., '1-4, 7, 10-12')",
+    )
+    subparser.add_argument(
+        "--syllabus",
+        default=None,
+        help="Comma-separated syllabus topics/keywords to scope extracted chunks",
+    )
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="study-forge",
-        description="StudyForge — Local-First AI Study & Exam Revision Assistant",
+        description="StudyForge ? Local-First AI Study & Exam Revision Assistant",
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
@@ -39,12 +59,14 @@ def build_parser() -> argparse.ArgumentParser:
 
     ingest_parser = subparsers.add_parser("ingest", help="Inspect chunks and metadata from PDF, MD, or TXT")
     ingest_parser.add_argument("file_path", type=Path, help="Path to source document")
+    _add_scope_args(ingest_parser)
 
     gen_parser = subparsers.add_parser(
         "generate",
         help="Generate grounded summary, formulas, flashcards, or exam questions from a file",
     )
     gen_parser.add_argument("file_path", type=Path, help="Path to source PDF, MD, or TXT")
+    _add_scope_args(gen_parser)
     gen_parser.add_argument(
         "--kind",
         choices=["summary", "formulas", "flashcards", "questions"],
@@ -64,6 +86,8 @@ def build_parser() -> argparse.ArgumentParser:
     eval_parser.add_argument("--answer", required=True, help="Student answer text")
     eval_parser.add_argument("--model-answer", default="", help="Reference/model answer")
     eval_parser.add_argument("--file", dest="file_path", type=Path, default=None, help="Optional grounding source file")
+    eval_parser.add_argument("--pages", default=None, help="1-based PDF page range filter for grounding file")
+    eval_parser.add_argument("--syllabus", default=None, help="Comma-separated syllabus topics for grounding file")
     eval_parser.add_argument("--max-marks", type=float, default=10.0, help="Maximum marks for question")
     eval_parser.add_argument("--model", default=None, help="Override Ollama model name")
     eval_parser.add_argument("--record", action="store_true", help="Record resulting score_pct in mastery tracker")
@@ -112,7 +136,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "ingest":
         try:
-            doc = load_document(args.file_path)
+            sources = [args.file_path, *args.extra_files]
+            doc = load_documents(sources, pages=args.pages, syllabus_topics=args.syllabus)
         except (FileNotFoundError, ValueError) as exc:
             print(f"Error: {exc}", file=sys.stderr)
             return 1
@@ -122,12 +147,13 @@ def main(argv: list[str] | None = None) -> int:
         )
         for chunk in doc.chunks[:5]:
             loc = f"Page {chunk.page_number}" if chunk.page_number is not None else chunk.section_title
-            print(f"  [{chunk.chunk_id}] {loc}: {chunk.text[:90]}...")
+            print(f"  [{chunk.chunk_id}] ({chunk.source_name}) {loc}: {chunk.text[:90]}...")
         return 0
 
     if args.command == "generate":
         try:
-            doc = load_document(args.file_path)
+            sources = [args.file_path, *args.extra_files]
+            doc = load_documents(sources, pages=args.pages, syllabus_topics=args.syllabus)
             if args.kind == "summary":
                 rendered = generate_concept_summary(doc, topic=args.topic, model=args.model, settings=settings)
             elif args.kind == "formulas":
@@ -173,7 +199,11 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "evaluate":
         try:
-            source_doc = load_document(args.file_path) if args.file_path else None
+            source_doc = (
+                load_documents([args.file_path], pages=args.pages, syllabus_topics=args.syllabus)
+                if args.file_path
+                else None
+            )
             ev = evaluate_answer(
                 question=args.question,
                 student_answer=args.answer,

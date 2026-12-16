@@ -2,7 +2,12 @@ from pathlib import Path
 import fitz
 import pytest
 
-from study_forge.ingestion.document_loader import load_document
+from study_forge.ingestion.document_loader import (
+    load_document,
+    load_documents,
+    parse_page_range,
+    scope_document_topics,
+)
 
 
 def test_load_markdown_preserves_sections(tmp_path: Path):
@@ -50,6 +55,45 @@ def test_load_pdf_extracts_pages_and_numbers(tmp_path: Path):
     assert doc.page_count == 2
     assert [c.page_number for c in doc.chunks] == [1, 2]
     assert "Slow start" in doc.chunks[0].text
+
+
+def test_load_pdf_page_range_and_bounds(tmp_path: Path):
+    assert parse_page_range("1-2, 4", page_count=5) == [1, 2, 4]
+    with pytest.raises(ValueError, match="exceed total pages"):
+        parse_page_range("1-3", page_count=2)
+
+    pdf_file = tmp_path / "three_pages.pdf"
+    pdf = fitz.open()
+    for idx in range(1, 4):
+        p = pdf.new_page()
+        p.insert_text((72, 72), f"Page {idx} content")
+    pdf.save(pdf_file)
+    pdf.close()
+
+    scoped = load_document(pdf_file, pages="2-3")
+    assert [c.page_number for c in scoped.chunks] == [2, 3]
+    assert [c.chunk_id for c in scoped.chunks] == [1, 2]
+
+
+def test_syllabus_scoping_and_multi_document_merge(tmp_path: Path):
+    md_file = tmp_path / "os_notes.md"
+    md_file.write_text(
+        "# Deadlocks\n\nBanker algorithm avoids unsafe states.\n\n"
+        "# Paging\n\nPage tables map virtual to physical frames.\n",
+        encoding="utf-8",
+    )
+    txt_file = tmp_path / "ipc_notes.txt"
+    txt_file.write_text("Shared memory and semaphores coordinate processes.", encoding="utf-8")
+
+    scoped_md = scope_document_topics(load_document(md_file), "Deadlocks")
+    assert len(scoped_md.chunks) == 1
+    assert "Banker algorithm" in scoped_md.chunks[0].text
+
+    merged = load_documents([md_file, txt_file], syllabus_topics="Deadlocks, semaphores")
+    assert len(merged.chunks) == 2
+    assert [c.chunk_id for c in merged.chunks] == [1, 2]
+    assert "os_notes.md | Deadlocks" in merged.full_text
+    assert "ipc_notes.txt" in merged.full_text
 
 
 def test_load_document_errors_on_missing_or_unsupported(tmp_path: Path):
