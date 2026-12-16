@@ -1,3 +1,5 @@
+[![pytest](https://github.com/Virat023/study-forge/actions/workflows/pytest.yml/badge.svg?branch=main)](https://github.com/Virat023/study-forge/actions/workflows/pytest.yml)
+
 # StudyForge
 
 Local-first AI study and exam revision assistant built with Python 3.12, uv, Ollama, Pydantic, PyMuPDF, Streamlit, and pytest.
