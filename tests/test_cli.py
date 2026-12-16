@@ -93,3 +93,75 @@ def test_cli_generate_summary_passes_scoped_document(tmp_path: Path, monkeypatch
     assert len(captured_context) == 1
     assert "Banker algorithm" in captured_context[0]
     assert "Virtual Memory" not in captured_context[0]
+
+def test_cli_evaluate_with_scoped_file_and_record(tmp_path: Path, monkeypatch, capsys):
+    from study_forge.config import Settings
+    from study_forge.evaluation.answer_evaluator import AnswerEvaluation
+    from study_forge.tracker import load_mastery
+
+    pdf_path = _make_sample_pdf(tmp_path / "os_unit.pdf")
+    mastery_file = tmp_path / "mastery.json"
+    test_settings = Settings(mastery_path=mastery_file)
+    captured_docs: list[str] = []
+
+    def fake_evaluate(
+        question,
+        student_answer,
+        *,
+        topic="General Revision",
+        max_marks=10.0,
+        model_answer="",
+        document=None,
+        model=None,
+        temperature=None,
+        settings=None,
+        max_chars=12000,
+    ):
+        captured_docs.append(document.full_text if document is not None else "")
+        return AnswerEvaluation(
+            topic=topic,
+            question=question,
+            score_pct=85.0,
+            awarded_marks=8.5,
+            max_marks=max_marks,
+            verdict="Strong",
+            missing_points=[],
+            corrections="",
+            improved_answer="Banker algorithm checks safe state before granting resources.",
+        )
+
+    monkeypatch.setattr(cli, "get_settings", lambda: test_settings)
+    monkeypatch.setattr(cli, "evaluate_answer", fake_evaluate)
+
+    exit_code = cli.main(
+        [
+            "evaluate",
+            "--topic",
+            "Deadlocks",
+            "--question",
+            "How does Banker's algorithm prevent unsafe states?",
+            "--answer",
+            "It checks whether allocating resources leaves a safe sequence.",
+            "--file",
+            str(pdf_path),
+            "--pages",
+            "2",
+            "--syllabus",
+            "Banker algorithm",
+            "--max-marks",
+            "10",
+            "--record",
+        ]
+    )
+    captured = capsys.readouterr()
+
+    assert exit_code == 0
+    assert "85.0% (8.5/10.0)" in captured.out
+    assert "Recorded 85.0% for 'Deadlocks'." in captured.out
+    assert len(captured_docs) == 1
+    assert "Banker algorithm" in captured_docs[0]
+    assert "Virtual Memory" not in captured_docs[0]
+
+    records = load_mastery(mastery_path=mastery_file)
+    assert "Deadlocks" in records
+    assert records["Deadlocks"].last_score == 85.0
