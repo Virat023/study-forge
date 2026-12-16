@@ -15,11 +15,106 @@ from study_forge.ingestion.document_loader import LoadedDocument, load_documents
 from study_forge.tracker import build_revision_plan, load_mastery, record_attempt
 
 
-st.set_page_config(page_title="StudyForge", page_icon="??", layout="wide")
+st.set_page_config(
+    page_title="StudyForge | Local-First Exam Revision Assistant",
+    page_icon="??",
+    layout="wide",
+)
 settings = get_settings()
 
-st.title("StudyForge ? Local-First Exam Revision Assistant")
-st.caption("Source-grounded summaries, formulas, flashcards, exam questions, answer evaluation, and mastery tracking.")
+st.markdown(
+    """
+    <style>
+    .sf-main-title {
+        font-size: 2rem;
+        font-weight: 700;
+        line-height: 1.2;
+        margin-bottom: 0.25rem;
+    }
+    .sf-subtitle {
+        font-size: 0.95rem;
+        opacity: 0.85;
+        margin-bottom: 1.25rem;
+    }
+    .sf-section-title {
+        font-size: 1.3rem;
+        font-weight: 600;
+        line-height: 1.3;
+        margin-top: 0.5rem;
+        margin-bottom: 0.65rem;
+    }
+    .sf-field-label {
+        font-size: 0.92rem;
+        font-weight: 600;
+        margin-bottom: 0.25rem;
+    }
+    .sf-body-text {
+        font-size: 1rem;
+        line-height: 1.55;
+    }
+    .sf-caption-note {
+        font-size: 0.85rem;
+        opacity: 0.82;
+    }
+    .sf-score-hero {
+        font-size: 1.85rem;
+        font-weight: 700;
+        line-height: 1.2;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
+st.markdown(
+    '<div class="sf-main-title">StudyForge | Local-First Exam Revision Assistant</div>',
+    unsafe_allow_html=True,
+)
+st.markdown(
+    '<div class="sf-subtitle">Source-grounded summaries, formulas, flashcards, exam questions, practice answer evaluation, and mastery tracking.</div>',
+    unsafe_allow_html=True,
+)
+
+
+def _mastery_status(avg_score: float) -> str:
+    if avg_score >= 80.0:
+        return "Strong"
+    if avg_score >= 70.0:
+        return "Good"
+    if avg_score >= 50.0:
+        return "Needs revision"
+    return "Weak"
+
+
+def _load_scoped_uploads(
+    uploaded_files: list,
+    page_range_text: str,
+    syllabus_text: str,
+) -> LoadedDocument | None:
+    if not uploaded_files:
+        return None
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        tmp_paths: list[Path] = []
+        seen_names: dict[str, int] = {}
+        for uf in uploaded_files:
+            base_name = Path(uf.name).name
+            count = seen_names.get(base_name, 0)
+            seen_names[base_name] = count + 1
+            safe_name = (
+                f"{Path(base_name).stem}_{count}{Path(base_name).suffix}"
+                if count > 0
+                else base_name
+            )
+            dest = Path(tmp_dir) / safe_name
+            dest.write_bytes(uf.getbuffer())
+            tmp_paths.append(dest)
+
+        return load_documents(
+            tmp_paths,
+            pages=page_range_text.strip() or None,
+            syllabus_topics=syllabus_text.strip() or None,
+        )
+
 
 with st.sidebar:
     st.header("Configuration")
@@ -38,178 +133,267 @@ with st.sidebar:
         st.error(health_msg)
 
     st.divider()
-    st.subheader("Upload & Scope Material")
-    uploaded_files = st.file_uploader(
-        "PDF, Markdown, or TXT (one or more)",
+    st.subheader("Study Material & Scope")
+    sidebar_files = st.file_uploader(
+        "Upload PDF, Markdown, or TXT",
         type=["pdf", "md", "markdown", "txt"],
         accept_multiple_files=True,
+        key="sidebar_uploader",
     )
     page_range_input = st.text_input(
         "PDF Page Range (Optional)",
         placeholder="e.g., 1-4, 7, 10-12",
         help="1-based page numbers or ranges applied to uploaded PDFs.",
+        key="sidebar_pages",
     )
     syllabus_input = st.text_input(
         "Syllabus Topics (Optional)",
         placeholder="e.g., Deadlocks, Semaphores",
         help="Comma-separated syllabus keywords to filter relevant sections/pages.",
+        key="sidebar_syllabus",
     )
 
-loaded_doc: LoadedDocument | None = None
-if uploaded_files:
-    with tempfile.TemporaryDirectory() as tmp_dir:
-        tmp_paths: list[Path] = []
-        seen_names: dict[str, int] = {}
-        for uf in uploaded_files:
-            base_name = Path(uf.name).name
-            count = seen_names.get(base_name, 0)
-            seen_names[base_name] = count + 1
-            safe_name = (
-                f"{Path(base_name).stem}_{count}{Path(base_name).suffix}"
-                if count > 0
-                else base_name
-            )
-            dest = Path(tmp_dir) / safe_name
-            dest.write_bytes(uf.getbuffer())
-            tmp_paths.append(dest)
 
-        try:
-            loaded_doc = load_documents(
-                tmp_paths,
-                pages=page_range_input.strip() or None,
-                syllabus_topics=syllabus_input.strip() or None,
-            )
-            file_label = (
-                uploaded_files[0].name
-                if len(uploaded_files) == 1
-                else f"{len(uploaded_files)} files ({loaded_doc.source_name})"
-            )
-            st.success(
-                f"Loaded **{file_label}** ({len(loaded_doc.chunks)} scoped chunks)"
-            )
-            with st.expander("Preview Scoped Context Chunks"):
-                for chunk in loaded_doc.chunks[:10]:
-                    loc = (
-                        f"Page {chunk.page_number}"
-                        if chunk.page_number is not None
-                        else chunk.section_title
-                    )
-                    st.markdown(f"**[{chunk.chunk_id}] {chunk.source_name} ? {loc}**")
-                    st.caption(chunk.text[:240] + ("..." if len(chunk.text) > 240 else ""))
-        except Exception as exc:
-            st.error(f"Could not load document(s): {exc}")
+loaded_doc: LoadedDocument | None = None
+load_error: str | None = None
+if sidebar_files:
+    try:
+        loaded_doc = _load_scoped_uploads(sidebar_files, page_range_input, syllabus_input)
+    except Exception as exc:
+        load_error = str(exc)
+
 
 tab_generate, tab_evaluate, tab_mastery = st.tabs(
     ["Generate Study Pack", "Evaluate Practice Answer", "Mastery & Revision Plan"]
 )
 
 with tab_generate:
-    col_t, col_k = st.columns([2, 1])
-    with col_t:
-        topic = st.text_input("Topic or Unit Focus", value="Core Concepts")
-    with col_k:
-        kind = st.selectbox(
-            "Output Type",
-            options=["Concept Summary", "Formula Sheet", "Flashcards", "Exam Questions"],
+    st.markdown('<div class="sf-section-title">1. Source Material &amp; Scope</div>', unsafe_allow_html=True)
+    with st.container(border=True):
+        inline_files = st.file_uploader(
+            "Upload Learning Material (PDF, Markdown, or TXT)",
+            type=["pdf", "md", "markdown", "txt"],
+            accept_multiple_files=True,
+            key="main_inline_uploader",
         )
-
-    c1, c2, c3 = st.columns(3)
-    with c1:
-        card_count = st.number_input("Flashcard Count", min_value=1, max_value=15, value=6)
-    with c2:
-        short_q = st.number_input("Short Questions", min_value=0, max_value=10, value=3)
-    with c3:
-        long_q = st.number_input("Long (10/15-Mark) Questions", min_value=0, max_value=8, value=2)
-
-    if st.button("Generate", type="primary"):
-        if loaded_doc is None:
-            st.warning("Upload one or more PDF, Markdown, or TXT files in the sidebar first.")
-        else:
+        combined_files = list(sidebar_files or []) + list(inline_files or [])
+        active_doc = loaded_doc
+        active_err = load_error
+        if inline_files:
             try:
-                with st.spinner("Generating source-grounded study material locally..."):
-                    if kind == "Concept Summary":
-                        md_out = generate_concept_summary(
-                            loaded_doc,
-                            topic=topic,
-                            model=model_name,
-                            temperature=temperature,
-                            settings=settings,
-                        )
-                    elif kind == "Formula Sheet":
-                        md_out = extract_formulas(
-                            loaded_doc,
-                            topic=topic,
-                            model=model_name,
-                            temperature=temperature,
-                            settings=settings,
-                        )
-                    elif kind == "Flashcards":
-                        deck = generate_flashcards(
-                            loaded_doc,
-                            topic=topic,
-                            count=int(card_count),
-                            model=model_name,
-                            temperature=temperature,
-                            settings=settings,
-                        )
-                        lines = [f"# Flashcards: {deck.topic}", ""]
-                        for i, card in enumerate(deck.cards, start=1):
-                            lines.append(f"### Card {i} ? *{card.source_ref}*")
-                            lines.append(f"- **Front:** {card.front}")
-                            lines.append(f"- **Back:** {card.back}")
-                            lines.append("")
-                        md_out = "\n".join(lines).strip()
-                    else:
-                        qset = generate_exam_questions(
-                            loaded_doc,
-                            topic=topic,
-                            short_count=int(short_q),
-                            long_count=int(long_q),
-                            model=model_name,
-                            temperature=temperature,
-                            settings=settings,
-                        )
-                        lines = [f"# Exam Questions: {qset.topic}", ""]
-                        for i, q in enumerate(qset.questions, start=1):
-                            lines.append(
-                                f"### Q{i} ({q.question_type.upper()} | {q.marks} Marks | *{q.source_ref}*)"
-                            )
-                            lines.append(q.question)
-                            lines.append("")
-                            lines.append(f"**Model Answer:** {q.model_answer}")
-                            lines.append("")
-                        md_out = "\n".join(lines).strip()
+                active_doc = _load_scoped_uploads(combined_files, page_range_input, syllabus_input)
+                active_err = None
+            except Exception as exc:
+                active_doc = None
+                active_err = str(exc)
 
-                st.session_state["study_output"] = md_out
+        if active_err:
+            st.error(f"Could not load scoped study material: {active_err}")
+        elif active_doc is not None and combined_files:
+            active_names = ", ".join(uf.name for uf in combined_files)
+            scope_parts = [f"Selected: **{active_names}**", f"Chunks: **{len(active_doc.chunks)}**"]
+            if page_range_input.strip():
+                scope_parts.append(f"Pages: **{page_range_input.strip()}**")
+            if syllabus_input.strip():
+                scope_parts.append(f"Syllabus: **{syllabus_input.strip()}**")
+            st.success(" | ".join(scope_parts))
+            with st.expander("Preview Grounded Source Chunks"):
+                for chunk in active_doc.chunks[:10]:
+                    loc = (
+                        f"Page {chunk.page_number}"
+                        if chunk.page_number is not None
+                        else chunk.section_title
+                    )
+                    st.markdown(f"**[{chunk.chunk_id}] {chunk.source_name} ? {loc}**")
+                    st.markdown(
+                        f'<div class="sf-caption-note">{chunk.text[:260]}{"..." if len(chunk.text) > 260 else ""}</div>',
+                        unsafe_allow_html=True,
+                    )
+        else:
+            st.info(
+                "No study material attached yet. Drop PDF, Markdown, or TXT files above (or in the sidebar) "
+                "so generated summaries, formulas, flashcards, and exam questions stay grounded in your notes."
+            )
+        loaded_doc = active_doc
+
+    st.markdown('<div class="sf-section-title">2. Topic &amp; Output Format</div>', unsafe_allow_html=True)
+    with st.container(border=True):
+        col_t, col_k = st.columns([2, 1])
+        with col_t:
+            topic = st.text_input("Topic / Unit", value="Unit 1")
+        with col_k:
+            kind = st.selectbox(
+                "Output Type",
+                options=["Concept Summary", "Formula Sheet", "Flashcards", "Exam Questions"],
+            )
+
+        st.markdown('<div class="sf-field-label">Generation Settings</div>', unsafe_allow_html=True)
+        c1, c2, c3 = st.columns(3)
+        with c1:
+            card_count = st.number_input("Flashcards", min_value=1, max_value=15, value=6)
+        with c2:
+            short_q = st.number_input("Short Questions", min_value=0, max_value=10, value=3)
+        with c3:
+            long_q = st.number_input("Long Questions", min_value=0, max_value=8, value=2)
+
+        generate_clicked = st.button("Generate Study Pack", type="primary")
+
+    if generate_clicked:
+        if loaded_doc is None:
+            st.warning("Upload at least one PDF, Markdown, or TXT file in the sidebar before generating a study pack.")
+        else:
+            stages = [
+                "Reading study material",
+                "Extracting relevant concepts",
+                "Generating study content",
+                "Validating output",
+                "Preparing study pack",
+            ]
+            progress_bar = st.progress(0, text=f"Stage 1/5: {stages[0]}...")
+            try:
+                progress_bar.progress(20, text=f"Stage 1/5: {stages[0]}...")
+                _ = loaded_doc.full_text
+
+                progress_bar.progress(40, text=f"Stage 2/5: {stages[1]}...")
+
+                progress_bar.progress(65, text=f"Stage 3/5: {stages[2]}...")
+                if kind == "Concept Summary":
+                    raw_out = generate_concept_summary(
+                        loaded_doc,
+                        topic=topic,
+                        model=model_name,
+                        temperature=temperature,
+                        settings=settings,
+                    )
+                elif kind == "Formula Sheet":
+                    raw_out = extract_formulas(
+                        loaded_doc,
+                        topic=topic,
+                        model=model_name,
+                        temperature=temperature,
+                        settings=settings,
+                    )
+                elif kind == "Flashcards":
+                    deck = generate_flashcards(
+                        loaded_doc,
+                        topic=topic,
+                        count=int(card_count),
+                        model=model_name,
+                        temperature=temperature,
+                        settings=settings,
+                    )
+                    lines = [f"# Flashcards: {deck.topic}", ""]
+                    for i, card in enumerate(deck.cards, start=1):
+                        lines.append(f"### Card {i} ? *{card.source_ref}*")
+                        lines.append(f"- **Front:** {card.front}")
+                        lines.append(f"- **Back:** {card.back}")
+                        lines.append("")
+                    raw_out = "\n".join(lines).strip()
+                else:
+                    qset = generate_exam_questions(
+                        loaded_doc,
+                        topic=topic,
+                        short_count=int(short_q),
+                        long_count=int(long_q),
+                        model=model_name,
+                        temperature=temperature,
+                        settings=settings,
+                    )
+                    lines = [f"# Exam Questions: {qset.topic}", ""]
+                    for i, q in enumerate(qset.questions, start=1):
+                        lines.append(
+                            f"### Q{i} ({q.question_type.upper()} | {q.marks} Marks | *{q.source_ref}*)"
+                        )
+                        lines.append(q.question)
+                        lines.append("")
+                        lines.append(f"**Model Answer:** {q.model_answer}")
+                        lines.append("")
+                    raw_out = "\n".join(lines).strip()
+
+                progress_bar.progress(85, text=f"Stage 4/5: {stages[3]}...")
+                if not raw_out or not raw_out.strip():
+                    raise ValueError("Generated study content was empty.")
+
+                progress_bar.progress(100, text=f"Stage 5/5: {stages[4]}...")
+                st.session_state["study_output"] = raw_out.strip()
+                st.session_state["study_sources"] = (
+                    ", ".join(uf.name for uf in sidebar_files) if sidebar_files else loaded_doc.source_name
+                )
                 st.session_state["study_filename"] = (
                     f"{topic.strip().lower().replace(' ', '_') or 'study_pack'}.md"
                 )
             except (LLMClientError, ValueError) as exc:
+                progress_bar.empty()
                 st.error(f"Generation failed: {exc}")
 
     if "study_output" in st.session_state:
-        st.markdown(st.session_state["study_output"])
-        st.download_button(
-            "Download Markdown",
-            data=st.session_state["study_output"],
-            file_name=st.session_state.get("study_filename", "study_pack.md"),
-            mime="text/markdown",
-        )
+        st.markdown('<div class="sf-section-title">3. Generated Study Pack</div>', unsafe_allow_html=True)
+        with st.container(border=True):
+            if st.session_state.get("study_sources"):
+                st.markdown(
+                    f'<div class="sf-caption-note">Grounded in: <strong>{st.session_state["study_sources"]}</strong></div>',
+                    unsafe_allow_html=True,
+                )
+                st.divider()
+            st.markdown(st.session_state["study_output"])
+            st.download_button(
+                "Download Study Pack (.md)",
+                data=st.session_state["study_output"],
+                file_name=st.session_state.get("study_filename", "study_pack.md"),
+                mime="text/markdown",
+            )
 
 with tab_evaluate:
-    eval_topic = st.text_input("Evaluation Topic", value="Unit 1")
-    question_text = st.text_area("Exam Question", height=90, placeholder="Enter short or 10/15-mark exam question...")
-    student_answer = st.text_area("Your Answer", height=150, placeholder="Write your exam answer here...")
-    model_answer = st.text_area("Reference / Model Answer (Optional)", height=90)
-    col_m, col_rec = st.columns([1, 2])
-    with col_m:
-        max_marks = st.number_input("Max Marks", min_value=1.0, max_value=25.0, value=10.0, step=1.0)
-    with col_rec:
-        auto_record = st.checkbox("Record score in Topic Mastery tracker", value=True)
+    st.markdown('<div class="sf-section-title">Answer Evaluation</div>', unsafe_allow_html=True)
+    with st.container(border=True):
+        if loaded_doc is not None and sidebar_files:
+            st.caption(f"Grounding source active: {', '.join(uf.name for uf in sidebar_files)}")
+        else:
+            st.caption("No source file attached; evaluation uses your question, answer, and optional reference answer.")
 
-    if st.button("Evaluate Answer", type="primary"):
+        col_topic, col_marks = st.columns([2, 1])
+        with col_topic:
+            eval_topic = st.text_input(
+                "Topic",
+                value=st.session_state.get("eval_topic_val", "Unit 1"),
+                key="eval_topic_input",
+            )
+        with col_marks:
+            max_marks = st.number_input("Maximum Marks", min_value=1.0, max_value=25.0, value=10.0, step=1.0)
+
+        st.markdown('<div class="sf-field-label">Exam Question</div>', unsafe_allow_html=True)
+        question_text = st.text_area(
+            "Exam Question",
+            height=90,
+            placeholder="Enter a short or long exam question...",
+            label_visibility="collapsed",
+            key="eval_question_area",
+        )
+
+        st.markdown('<div class="sf-field-label">Your Answer</div>', unsafe_allow_html=True)
+        student_answer = st.text_area(
+            "Your Answer",
+            height=150,
+            placeholder="Write your answer here...",
+            label_visibility="collapsed",
+            key="eval_answer_area",
+        )
+
+        with st.expander("Reference Answer (Optional)"):
+            model_answer = st.text_area(
+                "Reference / Model Answer",
+                height=100,
+                placeholder="Paste a marking scheme or reference answer if available...",
+                key="eval_ref_area",
+            )
+
+        auto_record = st.checkbox("Record score in Topic Mastery tracker", value=True)
+        st.caption("Note: AI-generated marks and feedback are practice estimates, not official examination grades.")
+        evaluate_clicked = st.button("Evaluate My Answer", type="primary")
+
+    if evaluate_clicked:
         try:
-            with st.spinner("Evaluating answer against source material..."):
+            with st.spinner("Evaluating your answer against available material..."):
                 ev = evaluate_answer(
                     question=question_text,
                     student_answer=student_answer,
@@ -221,50 +405,117 @@ with tab_evaluate:
                     temperature=temperature,
                     settings=settings,
                 )
-            st.metric("Score", f"{ev.score_pct}%", f"{ev.awarded_marks} / {ev.max_marks} marks ({ev.verdict})")
-            if ev.missing_points:
-                st.write("**Missing / Unverified Points:**")
-                for pt in ev.missing_points:
-                    st.write(f"- {pt}")
-            if ev.corrections:
-                st.write(f"**Corrections:** {ev.corrections}")
-            if ev.improved_answer:
-                st.write("**Improved Exam Answer:**")
-                st.markdown(ev.improved_answer)
-
+            st.session_state["last_evaluation"] = ev.model_dump()
             if auto_record:
                 record_attempt(ev.topic, ev.score_pct, settings=settings)
-                st.success(f"Recorded {ev.score_pct}% for **{ev.topic}**.")
+                st.session_state["last_recorded_topic"] = ev.topic
         except (LLMClientError, ValueError) as exc:
             st.error(f"Evaluation failed: {exc}")
 
+    if "last_evaluation" in st.session_state:
+        ev_data = st.session_state["last_evaluation"]
+        st.markdown('<div class="sf-section-title">Evaluation Result (Estimated)</div>', unsafe_allow_html=True)
+        with st.container(border=True):
+            c_score, c_verdict, c_pct = st.columns([1.2, 1.3, 1])
+            with c_score:
+                st.markdown(
+                    f'<div class="sf-score-hero">{ev_data["awarded_marks"]:g} / {ev_data["max_marks"]:g}</div>',
+                    unsafe_allow_html=True,
+                )
+                st.caption("Estimated Marks")
+            with c_verdict:
+                st.markdown(f"**{ev_data['verdict']}**")
+                st.caption(f"Topic: {ev_data['topic']}")
+            with c_pct:
+                st.metric("Estimated Score", f"{ev_data['score_pct']}%")
+
+            st.caption("Estimated marks are for self-study feedback only and do not guarantee exam scores.")
+
+            if ev_data.get("missing_points"):
+                st.markdown("**Areas to Improve / Missing Key Points**")
+                for pt in ev_data["missing_points"]:
+                    st.markdown(f"- {pt}")
+
+            if ev_data.get("corrections"):
+                st.markdown("**Factual & Conceptual Notes**")
+                st.markdown(ev_data["corrections"])
+
+            if st.session_state.get("last_recorded_topic") == ev_data["topic"]:
+                st.success(f"Recorded {ev_data['score_pct']}% for **{ev_data['topic']}** in practice history.")
+
+            btn_col1, btn_col2 = st.columns([1, 1])
+            with btn_col1:
+                show_model = st.checkbox("View Model Answer", value=False, key="toggle_model_ans")
+            with btn_col2:
+                if st.button("Practice Again", key="practice_again_btn"):
+                    st.session_state.pop("last_evaluation", None)
+                    st.rerun()
+
+            if show_model and ev_data.get("improved_answer"):
+                st.divider()
+                st.markdown("**Suggested Model Answer**")
+                st.markdown(ev_data["improved_answer"])
+
 with tab_mastery:
     records = load_mastery(settings=settings)
-    if records:
-        rows = [
-            {
-                "Topic": rec.topic,
-                "Attempts": rec.attempts,
-                "Last (%)": rec.last_score,
-                "Average (%)": rec.average_score,
-                "Best (%)": rec.best_score,
-            }
-            for rec in records.values()
-        ]
-        df = pd.DataFrame(rows)
-        st.dataframe(df, width="stretch", hide_index=True)
-        st.bar_chart(df.set_index("Topic")[["Average (%)", "Best (%)"]])
-    else:
-        st.info("No mastery scores recorded yet. Evaluate a practice answer or run `study-forge score`.")
+    st.markdown('<div class="sf-section-title">A. Overall Progress</div>', unsafe_allow_html=True)
+    with st.container(border=True):
+        if records:
+            vals = list(records.values())
+            overall_avg = round(sum(r.average_score for r in vals) / len(vals), 1)
+            mastered_count = sum(1 for r in vals if r.average_score >= 75.0)
+            needing_rev_count = len(vals) - mastered_count
 
-    st.subheader("Prioritized Revision Plan")
-    threshold = st.slider("Weak Topic Threshold (%)", min_value=50.0, max_value=90.0, value=75.0, step=5.0)
-    plan = build_revision_plan(threshold=float(threshold), settings=settings)
-    if plan:
-        for item in plan:
-            st.write(
-                f"**#{item.priority} {item.topic}** ? Avg `{item.average_score}%`, Last `{item.last_score}%`: "
-                f"{item.suggested_action}"
+            m1, m2, m3, m4 = st.columns(4)
+            m1.metric("Overall Mastery", f"{overall_avg}%")
+            m2.metric("Topics Practiced", len(vals))
+            m3.metric("Mastered (>=75%)", mastered_count)
+            m4.metric("Needs Revision", needing_rev_count)
+            st.caption("Mastery metrics are computed from recorded practice attempts, not study pack generation alone.")
+        else:
+            st.info(
+                "No practice attempts recorded yet. Evaluate a practice answer or run `study-forge score` "
+                "to build your mastery dashboard."
             )
-    else:
-        st.success(f"All tracked topics are at or above {threshold:g}%.")
+
+    st.markdown('<div class="sf-section-title">B. Topic-Wise Mastery</div>', unsafe_allow_html=True)
+    with st.container(border=True):
+        if records:
+            rows = [
+                {
+                    "Topic": rec.topic,
+                    "Attempts": rec.attempts,
+                    "Last (%)": rec.last_score,
+                    "Average (%)": rec.average_score,
+                    "Best (%)": rec.best_score,
+                    "Status": _mastery_status(rec.average_score),
+                }
+                for rec in records.values()
+            ]
+            df = pd.DataFrame(rows)
+            st.dataframe(df, width="stretch", hide_index=True)
+            st.bar_chart(df.set_index("Topic")[["Average (%)", "Best (%)"]])
+        else:
+            st.caption("Topic-wise scores and status labels will appear here after your first practice attempt.")
+
+    st.markdown('<div class="sf-section-title">C. Weak-Topic Identification &amp; D. Revision Recommendations</div>', unsafe_allow_html=True)
+    with st.container(border=True):
+        threshold = st.slider(
+            "Revision Threshold (%)",
+            min_value=50.0,
+            max_value=90.0,
+            value=75.0,
+            step=5.0,
+        )
+        plan = build_revision_plan(threshold=float(threshold), settings=settings)
+        if plan:
+            st.markdown("**Weak Topics Identified**")
+            for item in plan:
+                st.markdown(f"- **{item.topic}** ? Avg `{item.average_score}%`, Last `{item.last_score}%`")
+
+            st.divider()
+            st.markdown("**Recommended Revision Actions**")
+            for item in plan:
+                st.markdown(f"{item.priority}. **{item.topic}:** {item.suggested_action}")
+        else:
+            st.success(f"All practiced topics are at or above the {threshold:g}% threshold.")
