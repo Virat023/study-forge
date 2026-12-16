@@ -1,0 +1,53 @@
+from pathlib import Path
+import pytest
+
+from study_forge.tracker import build_revision_plan, get_weak_topics, load_mastery, record_attempt
+
+
+def test_load_mastery_missing_file_returns_empty(tmp_path: Path):
+    missing = tmp_path / "nonexistent.json"
+    assert load_mastery(mastery_path=missing) == {}
+
+
+def test_record_attempt_updates_stats_and_clamps_score(tmp_path: Path):
+    mastery_file = tmp_path / "mastery.json"
+
+    record_attempt("OS Paging", 60.0, mastery_path=mastery_file)
+    updated = record_attempt("OS Paging", 140.0, mastery_path=mastery_file)
+
+    rec = updated["OS Paging"]
+    assert rec.attempts == 2
+    assert rec.last_score == 100.0
+    assert rec.best_score == 100.0
+    assert rec.average_score == 80.0
+    assert rec.updated_at != ""
+
+
+def test_record_attempt_rejects_empty_topic(tmp_path: Path):
+    mastery_file = tmp_path / "mastery.json"
+    with pytest.raises(ValueError):
+        record_attempt("   ", 75.0, mastery_path=mastery_file)
+
+
+def test_get_weak_topics_filters_and_sorts_by_average(tmp_path: Path):
+    mastery_file = tmp_path / "mastery.json"
+    record_attempt("TCP Congestion", 55.0, mastery_path=mastery_file)
+    record_attempt("Routing Protocols", 90.0, mastery_path=mastery_file)
+    record_attempt("Subnetting", 68.0, mastery_path=mastery_file)
+
+    weak = get_weak_topics(threshold=70.0, mastery_path=mastery_file)
+    assert [w.topic for w in weak] == ["TCP Congestion", "Subnetting"]
+
+
+def test_build_revision_plan_prioritizes_and_recommends(tmp_path: Path):
+    mastery_file = tmp_path / "mastery.json"
+    record_attempt("Deadlocks", 40.0, mastery_path=mastery_file)
+    record_attempt("Scheduling", 80.0, mastery_path=mastery_file)
+    record_attempt("Scheduling", 60.0, mastery_path=mastery_file)
+    record_attempt("Strong Topic", 92.0, mastery_path=mastery_file)
+
+    plan = build_revision_plan(threshold=75.0, mastery_path=mastery_file)
+    assert [item.topic for item in plan] == ["Deadlocks", "Scheduling"]
+    assert [item.priority for item in plan] == [1, 2]
+    assert "Re-read source notes" in plan[0].suggested_action
+    assert "Recent dip" in plan[1].suggested_action

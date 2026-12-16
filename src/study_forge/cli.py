@@ -1,0 +1,250 @@
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+from study_forge.config import get_settings
+from study_forge.evaluation.answer_evaluator import evaluate_answer
+from study_forge.generator.flashcards import generate_flashcards
+from study_forge.generator.llm import LLMClientError, check_ollama_health, generate_text
+from study_forge.generator.questions import generate_exam_questions
+from study_forge.generator.summaries import extract_formulas, generate_concept_summary
+from study_forge.ingestion.document_loader import load_document
+from study_forge.tracker import build_revision_plan, load_mastery, record_attempt
+
+
+def _write_or_print(text: str, output: Path | None, label: str) -> None:
+    if output is not None:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(text.strip() + "\n", encoding="utf-8")
+        print(f"Saved {label} to {output}")
+    else:
+        print(text.strip())
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="study-forge",
+        description="StudyForge — Local-First AI Study & Exam Revision Assistant",
+    )
+    subparsers = parser.add_subparsers(dest="command", required=True)
+
+    subparsers.add_parser("health", help="Check local Ollama server connectivity")
+
+    ask_parser = subparsers.add_parser("ask", help="Generate a study explanation or revision prompt")
+    ask_parser.add_argument("topic", help="Topic or study question")
+    ask_parser.add_argument("--model", default=None, help="Override Ollama model name")
+    ask_parser.add_argument("--output", type=Path, default=None, help="Save response to Markdown file")
+
+    ingest_parser = subparsers.add_parser("ingest", help="Inspect chunks and metadata from PDF, MD, or TXT")
+    ingest_parser.add_argument("file_path", type=Path, help="Path to source document")
+
+    gen_parser = subparsers.add_parser(
+        "generate",
+        help="Generate grounded summary, formulas, flashcards, or exam questions from a file",
+    )
+    gen_parser.add_argument("file_path", type=Path, help="Path to source PDF, MD, or TXT")
+    gen_parser.add_argument(
+        "--kind",
+        choices=["summary", "formulas", "flashcards", "questions"],
+        default="summary",
+        help="Study artifact type to generate",
+    )
+    gen_parser.add_argument("--topic", default="Core Concepts", help="Target exam topic")
+    gen_parser.add_argument("--count", type=int, default=6, help="Flashcard count")
+    gen_parser.add_argument("--short-count", type=int, default=3, help="Short-answer question count")
+    gen_parser.add_argument("--long-count", type=int, default=2, help="Long-answer question count")
+    gen_parser.add_argument("--model", default=None, help="Override Ollama model name")
+    gen_parser.add_argument("--output", type=Path, default=None, help="Optional Markdown output path")
+
+    eval_parser = subparsers.add_parser("evaluate", help="Evaluate a practice answer and optionally log score")
+    eval_parser.add_argument("--topic", required=True, help="Topic name")
+    eval_parser.add_argument("--question", required=True, help="Exam question text")
+    eval_parser.add_argument("--answer", required=True, help="Student answer text")
+    eval_parser.add_argument("--model-answer", default="", help="Reference/model answer")
+    eval_parser.add_argument("--file", dest="file_path", type=Path, default=None, help="Optional grounding source file")
+    eval_parser.add_argument("--max-marks", type=float, default=10.0, help="Maximum marks for question")
+    eval_parser.add_argument("--model", default=None, help="Override Ollama model name")
+    eval_parser.add_argument("--record", action="store_true", help="Record resulting score_pct in mastery tracker")
+
+    score_parser = subparsers.add_parser("score", help="Record a topic practice score (0-100)")
+    score_parser.add_argument("topic", help="Topic name")
+    score_parser.add_argument("score_pct", type=float, help="Score percentage (0 to 100)")
+
+    subparsers.add_parser("mastery", help="Display recorded topic mastery")
+
+    plan_parser = subparsers.add_parser("plan", help="Show prioritized revision plan for weak topics")
+    plan_parser.add_argument("--threshold", type=float, default=75.0, help="Mastery threshold percentage")
+
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    settings = get_settings()
+
+    if args.command == "health":
+        ok, message = check_ollama_health(settings)
+        print(message)
+        return 0 if ok else 1
+
+    if args.command == "ask":
+        system_prompt = (
+            "You are StudyForge, an exam-focused study assistant. "
+            "Prioritize exact technical accuracy, clear structure, and exam readiness. "
+            "If specific context or sources are not provided, state assumptions clearly."
+        )
+        prompt = f"Provide concise, exam-oriented study notes for: {args.topic.strip()}"
+        try:
+            content = generate_text(
+                prompt,
+                system_prompt=system_prompt,
+                model=args.model,
+                settings=settings,
+            )
+        except (LLMClientError, ValueError) as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+        _write_or_print(content, args.output, "study notes")
+        return 0
+
+    if args.command == "ingest":
+        try:
+            doc = load_document(args.file_path)
+        except (FileNotFoundError, ValueError) as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+        print(
+            f"Loaded '{doc.source_name}' ({doc.file_type}) | "
+            f"pages={doc.page_count} | chunks={len(doc.chunks)}"
+        )
+        for chunk in doc.chunks[:5]:
+            loc = f"Page {chunk.page_number}" if chunk.page_number is not None else chunk.section_title
+            print(f"  [{chunk.chunk_id}] {loc}: {chunk.text[:90]}...")
+        return 0
+
+    if args.command == "generate":
+        try:
+            doc = load_document(args.file_path)
+            if args.kind == "summary":
+                rendered = generate_concept_summary(doc, topic=args.topic, model=args.model, settings=settings)
+            elif args.kind == "formulas":
+                rendered = extract_formulas(doc, topic=args.topic, model=args.model, settings=settings)
+            elif args.kind == "flashcards":
+                deck = generate_flashcards(
+                    doc,
+                    topic=args.topic,
+                    count=args.count,
+                    model=args.model,
+                    settings=settings,
+                )
+                lines = [f"# Flashcards: {deck.topic}", ""]
+                for idx, card in enumerate(deck.cards, start=1):
+                    lines.append(f"## Card {idx} ({card.source_ref})")
+                    lines.append(f"- **Front:** {card.front}")
+                    lines.append(f"- **Back:** {card.back}")
+                    lines.append("")
+                rendered = "\n".join(lines).strip()
+            else:
+                qset = generate_exam_questions(
+                    doc,
+                    topic=args.topic,
+                    short_count=args.short_count,
+                    long_count=args.long_count,
+                    model=args.model,
+                    settings=settings,
+                )
+                lines = [f"# Exam Questions: {qset.topic}", ""]
+                for idx, q in enumerate(qset.questions, start=1):
+                    lines.append(f"## Q{idx} [{q.question_type.upper()} | {q.marks} Marks | {q.source_ref}]")
+                    lines.append(q.question)
+                    lines.append("")
+                    lines.append(f"**Model Answer:** {q.model_answer}")
+                    lines.append("")
+                rendered = "\n".join(lines).strip()
+        except (FileNotFoundError, ValueError, LLMClientError) as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+
+        _write_or_print(rendered, args.output, args.kind)
+        return 0
+
+    if args.command == "evaluate":
+        try:
+            source_doc = load_document(args.file_path) if args.file_path else None
+            ev = evaluate_answer(
+                question=args.question,
+                student_answer=args.answer,
+                topic=args.topic,
+                max_marks=args.max_marks,
+                model_answer=args.model_answer,
+                document=source_doc,
+                model=args.model,
+                settings=settings,
+            )
+        except (FileNotFoundError, ValueError, LLMClientError) as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+
+        print(
+            f"Topic: {ev.topic} | Score: {ev.score_pct}% "
+            f"({ev.awarded_marks}/{ev.max_marks}) | Verdict: {ev.verdict}"
+        )
+        if ev.missing_points:
+            print("Missing / Unverified Points:")
+            for pt in ev.missing_points:
+                print(f"  - {pt}")
+        if ev.corrections:
+            print(f"Corrections: {ev.corrections}")
+        if ev.improved_answer:
+            print(f"Improved Answer: {ev.improved_answer}")
+
+        if args.record:
+            record_attempt(ev.topic, ev.score_pct, settings=settings)
+            print(f"Recorded {ev.score_pct}% for '{ev.topic}'.")
+        return 0
+
+    if args.command == "score":
+        try:
+            records = record_attempt(args.topic, args.score_pct, settings=settings)
+        except ValueError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+        rec = records[args.topic.strip()]
+        print(
+            f"Recorded '{rec.topic}': last={rec.last_score}%, "
+            f"best={rec.best_score}%, avg={rec.average_score}%, attempts={rec.attempts}"
+        )
+        return 0
+
+    if args.command == "mastery":
+        records = load_mastery(settings=settings)
+        if not records:
+            print("No mastery records found yet.")
+            return 0
+        for rec in records.values():
+            print(
+                f"{rec.topic}: avg={rec.average_score}% | best={rec.best_score}% | "
+                f"last={rec.last_score}% | attempts={rec.attempts}"
+            )
+        return 0
+
+    if args.command == "plan":
+        recs = build_revision_plan(threshold=args.threshold, settings=settings)
+        if not recs:
+            print(f"No topics below {args.threshold}% threshold.")
+            return 0
+        for item in recs:
+            print(
+                f"#{item.priority} {item.topic} (avg={item.average_score}%, last={item.last_score}%): "
+                f"{item.suggested_action}"
+            )
+        return 0
+
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
