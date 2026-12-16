@@ -1,0 +1,1 @@
+Set-Location C:\Users\91767\study-forge; [System.IO.File]::WriteAllText("$PWD\RELEASE_NOTES.md", ((Get-Clipboard -Raw) -replace "`r?`n", "`n").TrimEnd() + "`n", [System.Text.UTF8Encoding]::new($false)); git add RELEASE_NOTES.md; git commit -m "Add RELEASE_NOTES.md for v1.0.0"; git push origin main
