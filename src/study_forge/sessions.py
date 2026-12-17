@@ -16,6 +16,7 @@ class StudySession(BaseModel):
     kind: str = "study_pack"
     sources: list[str] = Field(default_factory=list)
     markdown_output: str = ""
+    tags: list[str] = Field(default_factory=list)
     cards: list[dict] = Field(default_factory=list)
     questions: list[dict] = Field(default_factory=list)
     created_at: str = Field(
@@ -76,3 +77,23 @@ def delete_session(session_id: str, settings: Settings | None = None) -> bool:
         return False
     path.unlink()
     return True
+
+def filter_sessions(
+    sessions: list[StudySession],
+    query: str = "",
+    kind: str = "all",
+) -> list[StudySession]:
+    q = query.strip().lower()
+    k = kind.strip().lower()
+    results: list[StudySession] = []
+    for s in sessions:
+        if k and k != "all" and s.kind.strip().lower() != k:
+            continue
+        if q:
+            haystack = " ".join(
+                [s.session_id, s.topic, s.kind, *s.tags, *s.sources]
+            ).lower()
+            if q not in haystack:
+                continue
+        results.append(s)
+    return results
