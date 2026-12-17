@@ -16,3 +16,15 @@ Local-first AI study and exam revision assistant built with Python 3.12, `uv`, O
   - Grouped **Generation Settings** (`Flashcards`, `Short Questions`, `Long Questions`) and added a 5-stage generation progress bar.
   - Separated practice answer evaluation fields, added an explicit estimate disclaimer plus **View Model Answer** and **Practice Again** controls, and structured the **Mastery & Revision Plan** view around practice history.
 - **Test Coverage:** Expanded `pytest` suite (`22` passing tests) covering page ranges, bounds errors, syllabus filtering, and multi-document merging.
+---
+
+# StudyForge v1.2.0
+
+Local-first AI study and exam revision assistant built with Python 3.12, `uv`, Ollama (`qwen3:1.7b`), Pydantic, PyMuPDF, Streamlit, and `pytest`.
+
+## What's New in v1.2.0
+
+- **CSV & Anki Deck Flashcard Export:** Added `format_flashcards_csv()` and `format_flashcards_anki()` in `study_forge.generator.flashcards` with clean CSV escaping and tab-delimited Anki import formatting (`#separator:tab`, `#html:false`, and `Topic :: Source` tags).
+- **CLI Export Format Option:** Added `--format {md,csv,anki}` to `study-forge generate --kind flashcards` for exporting flashcard decks directly to CSV or Anki-ready `.txt` files.
+- **Streamlit Flashcard Downloads:** Added **Flashcards (.csv)** and **Anki Import (.txt)** download buttons alongside Markdown study pack exports when generating flashcards in `app.py`.
+- **Expanded Automated Test Suite:** Added `tests/test_flashcards_export.py` and CLI integration tests (`28` passing `pytest` tests total).
