@@ -12,8 +12,17 @@ from study_forge.generator.flashcards import (
     generate_flashcards,
 )
 from study_forge.generator.llm import LLMClientError, check_ollama_health, generate_text
-from study_forge.generator.questions import generate_exam_questions
-from study_forge.generator.summaries import extract_formulas, generate_concept_summary
+from study_forge.generator.questions import (
+    format_answer_key_md,
+    format_question_paper_md,
+    generate_exam_questions,
+)
+from study_forge.generator.summaries import (
+    extract_formulas,
+    format_formula_sheet_md,
+    generate_concept_summary,
+)
+from study_forge.sessions import delete_session, filter_sessions, list_sessions, load_session
 from study_forge.ingestion.document_loader import load_documents
 from study_forge.tracker import build_revision_plan, load_mastery, record_attempt
 
@@ -89,6 +98,9 @@ def build_parser() -> argparse.ArgumentParser:
         help="Output format (md default; csv and anki apply to flashcards)",
     )
     gen_parser.add_argument("--output", type=Path, default=None, help="Optional output file path")
+    gen_parser.add_argument("--formula-sheet", type=Path, default=None, help="Write formatted formula sheet to Markdown file")
+    gen_parser.add_argument("--question-paper", type=Path, default=None, help="Write blind question paper (no model answers) to Markdown file")
+    gen_parser.add_argument("--answer-key", type=Path, default=None, help="Write answer key with model answers to Markdown file")
 
     eval_parser = subparsers.add_parser("evaluate", help="Evaluate a practice answer and optionally log score")
     eval_parser.add_argument("--topic", required=True, help="Topic name")
@@ -110,6 +122,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     plan_parser = subparsers.add_parser("plan", help="Show prioritized revision plan for weak topics")
     plan_parser.add_argument("--threshold", type=float, default=75.0, help="Mastery threshold percentage")
+
+    sessions_parser = subparsers.add_parser("sessions", help="List, inspect, or delete saved study sessions")
+    sessions_parser.add_argument("--list", action="store_true", help="List saved sessions")
+    sessions_parser.add_argument("--show", default=None, help="Print details and Markdown output for a session_id")
+    sessions_parser.add_argument("--delete", default=None, help="Delete a saved session by session_id")
+    sessions_parser.add_argument("--query", default="", help="Filter sessions by topic, tag, or source")
+    sessions_parser.add_argument("--kind", default="all", help="Filter sessions by kind (e.g., flashcards, questions)")
 
     return parser
 
@@ -168,6 +187,8 @@ def main(argv: list[str] | None = None) -> int:
                 rendered = generate_concept_summary(doc, topic=args.topic, model=args.model, settings=settings)
             elif args.kind == "formulas":
                 rendered = extract_formulas(doc, topic=args.topic, model=args.model, settings=settings)
+                if args.formula_sheet is not None:
+                    _write_or_print(format_formula_sheet_md(args.topic, rendered), args.formula_sheet, "formula sheet")
             elif args.kind == "flashcards":
                 deck = generate_flashcards(
                     doc,
@@ -187,7 +208,11 @@ def main(argv: list[str] | None = None) -> int:
                         lines.append(f"- **Front:** {card.front}")
                         lines.append(f"- **Back:** {card.back}")
                         lines.append("")
-                    rendered = "\n".join(lines).strip()
+                    if args.question_paper is not None:
+                    _write_or_print(format_question_paper_md(qset), args.question_paper, "question paper")
+                if args.answer_key is not None:
+                    _write_or_print(format_answer_key_md(qset), args.answer_key, "answer key")
+                rendered = "\n".join(lines).strip()
             else:
                 qset = generate_exam_questions(
                     doc,
@@ -286,6 +311,36 @@ def main(argv: list[str] | None = None) -> int:
                 f"#{item.priority} {item.topic} (avg={item.average_score}%, last={item.last_score}%): "
                 f"{item.suggested_action}"
             )
+        return 0
+
+    if args.command == "sessions":
+        if args.delete:
+            deleted = delete_session(args.delete, settings=settings)
+            if not deleted:
+                print(f"Error: Session '{args.delete}' not found.", file=sys.stderr)
+                return 1
+            print(f"Deleted session '{args.delete}'.")
+            return 0
+        if args.show:
+            try:
+                sess = load_session(args.show, settings=settings)
+            except (FileNotFoundError, ValueError) as exc:
+                print(f"Error: {exc}", file=sys.stderr)
+                return 1
+            print(f"ID: {sess.session_id} | Topic: {sess.topic} | Kind: {sess.kind} | Created: {sess.created_at}")
+            if sess.tags:
+                print(f"Tags: {', '.join(sess.tags)}")
+            if sess.markdown_output:
+                print("")
+                print(sess.markdown_output)
+            return 0
+        matches = filter_sessions(list_sessions(settings=settings), query=args.query, kind=args.kind)
+        if not matches:
+            print("No matching saved sessions found.")
+            return 0
+        for s in matches:
+            tag_str = f" [{', '.join(s.tags)}]" if s.tags else ""
+            print(f"{s.session_id}: {s.topic} ({s.kind}){tag_str} ? {s.created_at}")
         return 0
 
     return 1
