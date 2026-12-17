@@ -27,6 +27,8 @@ from study_forge.sessions import (
     delete_session,
     filter_sessions,
     export_all_sessions,
+    export_sessions_zip,
+    import_sessions_zip,
     format_session_bundle_md,
     list_sessions,
     load_session,
@@ -157,6 +159,9 @@ def build_parser() -> argparse.ArgumentParser:
     sessions_parser.add_argument("--bundle", type=Path, default=None, help="Export full session bundle Markdown to file")
     sessions_parser.add_argument("--tag", default="", help="Filter sessions by exact tag (case-insensitive)")
     sessions_parser.add_argument("--export-all", type=Path, default=None, help="Batch-export matching sessions as Markdown bundles into directory")
+    sessions_parser.add_argument("--export-zip", type=Path, default=None, help="Export matching sessions to a ZIP backup archive")
+    sessions_parser.add_argument("--import-zip", type=Path, default=None, help="Import saved sessions from a ZIP backup archive")
+    sessions_parser.add_argument("--overwrite", action="store_true", help="Overwrite existing sessions when importing from ZIP")
 
     return parser
 
@@ -438,6 +443,31 @@ def main(argv: list[str] | None = None) -> int:
             if not exported:
                 print("No matching saved sessions to export.")
                 return 0
+        if getattr(args, "export_zip", None) is not None:
+            zip_ids = export_sessions_zip(
+                args.export_zip,
+                query=args.query,
+                kind=args.kind,
+                tag=args.tag,
+                settings=settings,
+            )
+            if not zip_ids:
+                print("No matching saved sessions to archive.")
+                return 0
+            print(f"Exported {len(zip_ids)} session(s) to {args.export_zip}")
+            return 0
+        if getattr(args, "import_zip", None) is not None:
+            try:
+                imported = import_sessions_zip(
+                    args.import_zip,
+                    overwrite=bool(getattr(args, "overwrite", False)),
+                    settings=settings,
+                )
+            except FileNotFoundError as exc:
+                print(f"Error: {exc}", file=sys.stderr)
+                return 1
+            print(f"Imported {len(imported)} session(s) from {args.import_zip}")
+            return 0
             print(f"Exported {len(exported)} session bundle(s) to {args.export_all}")
             return 0
         matches = filter_sessions(

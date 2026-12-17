@@ -184,3 +184,59 @@ def export_all_sessions(
         target.write_text(format_session_bundle_md(session), encoding="utf-8")
         written.append(target)
     return written
+
+def export_sessions_zip(
+    zip_path: Path,
+    *,
+    query: str = "",
+    kind: str = "all",
+    tag: str = "",
+    settings: Settings | None = None,
+) -> list[str]:
+    """Export matching saved sessions into a single ZIP archive; returns exported session IDs."""
+    import zipfile
+
+    matches = filter_sessions(
+        list_sessions(settings=settings),
+        query=query,
+        kind=kind,
+        tag=tag,
+    )
+    if not matches:
+        return []
+    zip_path.parent.mkdir(parents=True, exist_ok=True)
+    exported_ids: list[str] = []
+    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for session in matches:
+            payload = json.dumps(session.model_dump(), indent=2)
+            zf.writestr(f"{session.session_id}.json", payload.encode("utf-8"))
+            exported_ids.append(session.session_id)
+    return exported_ids
+
+
+def import_sessions_zip(
+    zip_path: Path,
+    *,
+    overwrite: bool = False,
+    settings: Settings | None = None,
+) -> list[str]:
+    """Restore StudySession JSON records from a ZIP archive; returns imported session IDs."""
+    import zipfile
+
+    cfg = settings or get_settings()
+    if not zip_path.exists():
+        raise FileNotFoundError(f"Session archive not found: {zip_path}")
+
+    imported_ids: list[str] = []
+    with zipfile.ZipFile(zip_path, "r") as zf:
+        for name in sorted(zf.namelist()):
+            if not name.endswith(".json"):
+                continue
+            raw_json = zf.read(name).decode("utf-8")
+            session = StudySession.model_validate(json.loads(raw_json))
+            target_file = cfg.sessions_dir / f"{session.session_id}.json"
+            if target_file.exists() and not overwrite:
+                continue
+            save_session(session, settings=cfg)
+            imported_ids.append(session.session_id)
+    return imported_ids
