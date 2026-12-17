@@ -56,3 +56,12 @@ def export_markdown_to_pdf(markdown_text: str, output_path: str | Path) -> Path:
         doc.close()
 
     return out
+
+def export_markdown_to_pdf_bytes(markdown_text: str) -> bytes:
+    """Render plain/Markdown study text into PDF bytes in memory using PyMuPDF."""
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        tmp_pdf = Path(tmpdir) / "study_export.pdf"
+        export_markdown_to_pdf(markdown_text, tmp_pdf)
+        return tmp_pdf.read_bytes()

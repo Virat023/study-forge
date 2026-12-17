@@ -3,7 +3,7 @@ import pymupdf
 import pytest
 
 from study_forge import cli
-from study_forge.generator.pdf_export import export_markdown_to_pdf
+from study_forge.generator.pdf_export import export_markdown_to_pdf, export_markdown_to_pdf_bytes
 
 
 def test_export_markdown_to_pdf_creates_readable_pdf(tmp_path: Path):
@@ -36,3 +36,10 @@ def test_cli_generate_with_pdf_flag(tmp_path: Path, monkeypatch):
     rc = cli.main(["generate", str(doc_file), "--kind", "summary", "--topic", "Paging", "--pdf", str(pdf_out)])
     assert rc == 0
     assert pdf_out.exists()
+
+
+def test_export_markdown_to_pdf_bytes_returns_valid_pdf_stream():
+    pdf_bytes = export_markdown_to_pdf_bytes("# DBMS\n\nBCNF eliminates transitive dependencies.")
+    assert isinstance(pdf_bytes, bytes)
+    assert pdf_bytes.startswith(b"%PDF")
+    assert len(pdf_bytes) > 100
