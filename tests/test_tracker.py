@@ -1,3 +1,5 @@
+from datetime import datetime, timedelta, timezone
+from study_forge.tracker import build_review_queue
 from study_forge.tracker import summarize_mastery
 from pathlib import Path
 import pytest
@@ -65,3 +67,20 @@ def test_summarize_mastery(tmp_path):
     assert summary.weakest_topic == "OS Scheduling"
     assert summary.strongest_topic == "DBMS Indexing"
     assert summary.overall_average == 75.0
+
+
+def test_build_review_queue_ranks_weak_and_overdue_topics(tmp_path):
+    mfile = tmp_path / "mastery.json"
+    record_attempt("Deadlocks", 45.0, mastery_path=mfile)
+    record_attempt("Deadlocks", 50.0, mastery_path=mfile)
+    record_attempt("Virtual Memory", 88.0, mastery_path=mfile)
+    record_attempt("Virtual Memory", 92.0, mastery_path=mfile)
+
+    now = datetime.now(timezone.utc) + timedelta(days=20)
+    queue = build_review_queue(threshold=75.0, max_items=2, now=now, mastery_path=mfile)
+    assert len(queue) == 2
+    assert queue[0].rank == 1
+    assert queue[0].topic == "Deadlocks"
+    assert queue[0].due_now is True
+    assert queue[1].rank == 2
+    assert queue[1].days_since_review >= 19.0

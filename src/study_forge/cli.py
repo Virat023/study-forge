@@ -32,7 +32,7 @@ from study_forge.sessions import (
     rename_session,
 )
 from study_forge.ingestion.document_loader import load_documents
-from study_forge.tracker import build_revision_plan, load_mastery, record_attempt
+from study_forge.tracker import build_review_queue, build_revision_plan, load_mastery, record_attempt
 
 
 def _write_or_print(text: str, output: Path | None, label: str) -> None:
@@ -131,6 +131,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     plan_parser = subparsers.add_parser("plan", help="Show prioritized revision plan for weak topics")
     plan_parser.add_argument("--threshold", type=float, default=75.0, help="Mastery threshold percentage")
+    queue_parser = subparsers.add_parser("queue", help="Show prioritized spaced-repetition review queue")
+    queue_parser.add_argument("--threshold", type=float, default=75.0, help="Target mastery percentage threshold")
+    queue_parser.add_argument("--limit", type=int, default=10, help="Maximum queue items to display")
 
     sessions_parser = subparsers.add_parser("sessions", help="List, inspect, or delete saved study sessions")
     sessions_parser.add_argument("--list", action="store_true", help="List saved sessions")
@@ -319,6 +322,20 @@ def main(argv: list[str] | None = None) -> int:
                 f"{rec.topic}: avg={rec.average_score}% | best={rec.best_score}% | "
                 f"last={rec.last_score}% | attempts={rec.attempts}"
             )
+        return 0
+
+    if args.command == "queue":
+        items = build_review_queue(threshold=args.threshold, max_items=args.limit, settings=settings)
+        if not items:
+            print("No topics in review queue.")
+            return 0
+        for item in items:
+            due_tag = "DUE" if item.due_now else "UPCOMING"
+            print(
+                f"{item.rank}. [{due_tag}] {item.topic} | urgency={item.urgency_score} "
+                f"| avg={item.average_score}% | last={item.last_score}% | interval={item.recommended_interval_days}d"
+            )
+            print(f"   Action: {item.suggested_action}")
         return 0
 
     if args.command == "plan":
