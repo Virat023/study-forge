@@ -84,3 +84,23 @@ def test_build_review_queue_ranks_weak_and_overdue_topics(tmp_path):
     assert queue[0].due_now is True
     assert queue[1].rank == 2
     assert queue[1].days_since_review >= 19.0
+
+def test_export_mastery_csv_and_json(tmp_path):
+    import json
+    from study_forge.tracker import export_mastery_csv, export_mastery_json, record_attempt
+
+    m_path = tmp_path / "mastery.json"
+    assert export_mastery_csv(mastery_path=m_path).strip() == "topic,attempts,average_score,best_score,last_score,updated_at"
+    assert json.loads(export_mastery_json(mastery_path=m_path)) == []
+
+    record_attempt(topic="OS: Deadlocks, Recovery", score_pct=60.0, mastery_path=m_path)
+    record_attempt(topic="DBMS BCNF", score_pct=92.0, mastery_path=m_path)
+
+    csv_out = export_mastery_csv(mastery_path=m_path)
+    assert '"OS: Deadlocks, Recovery"' in csv_out
+    assert csv_out.index("OS: Deadlocks, Recovery") < csv_out.index("DBMS BCNF")
+
+    json_out = json.loads(export_mastery_json(mastery_path=m_path))
+    assert len(json_out) == 2
+    assert json_out[0]["topic"] == "OS: Deadlocks, Recovery"
+    assert json_out[1]["topic"] == "DBMS BCNF"

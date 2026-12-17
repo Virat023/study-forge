@@ -33,7 +33,14 @@ from study_forge.sessions import (
     rename_session,
 )
 from study_forge.ingestion.document_loader import load_documents
-from study_forge.tracker import build_review_queue, build_revision_plan, get_weak_topics, load_mastery, record_attempt
+from study_forge.tracker import (
+    build_review_queue,
+    build_revision_plan,
+    get_weak_topics,
+    export_mastery_csv,
+    export_mastery_json,
+    load_mastery, record_attempt,
+)
 
 
 def _write_or_print(text: str, output: Path | None, label: str) -> None:
@@ -326,6 +333,15 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "mastery":
+        if getattr(args, "export", None) is not None:
+            out_path: Path = args.export
+            out_path.parent.mkdir(parents=True, exist_ok=True)
+            if out_path.suffix.lower() == ".csv":
+                out_path.write_text(export_mastery_csv(settings=settings), encoding="utf-8")
+            else:
+                out_path.write_text(export_mastery_json(settings=settings), encoding="utf-8")
+            print(f"Exported mastery records to {out_path}")
+            return 0
         records = load_mastery(settings=settings)
         if not records:
             print("No mastery records found yet.")
