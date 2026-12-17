@@ -1,7 +1,6 @@
-﻿from pathlib import Path
-
-from study_forge import cli
+﻿from study_forge import cli
 from study_forge.config import Settings
+from study_forge.generator.questions import ExamQuestion, QuestionSet
 from study_forge.sessions import StudySession, save_session
 
 
@@ -37,15 +36,21 @@ def test_cli_generate_question_paper_and_answer_key_files(tmp_path, monkeypatch)
     qp_path = tmp_path / "out" / "paper.md"
     ak_path = tmp_path / "out" / "key.md"
 
-    monkeypatch.setattr(
-        cli,
-        "generate_text",
-        lambda *args, **kwargs: (
-            '[{"question_type": "short", "marks": 5, '
-            '"question": "What are Coffman conditions?", '
-            '"model_answer": "SECRET_MODEL_ANSWER", "source_ref": "Deadlocks"}]'
-        ),
-    )
+    def fake_questions(*args, **kwargs):
+        return QuestionSet(
+            topic="Deadlocks",
+            questions=[
+                ExamQuestion(
+                    question_type="short",
+                    marks=5,
+                    question="What are Coffman conditions?",
+                    model_answer="SECRET_MODEL_ANSWER",
+                    source_ref="Deadlocks",
+                )
+            ],
+        )
+
+    monkeypatch.setattr(cli, "generate_exam_questions", fake_questions)
 
     rc = cli.main(
         [

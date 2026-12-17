@@ -208,11 +208,7 @@ def main(argv: list[str] | None = None) -> int:
                         lines.append(f"- **Front:** {card.front}")
                         lines.append(f"- **Back:** {card.back}")
                         lines.append("")
-                    if args.question_paper is not None:
-                    _write_or_print(format_question_paper_md(qset), args.question_paper, "question paper")
-                if args.answer_key is not None:
-                    _write_or_print(format_answer_key_md(qset), args.answer_key, "answer key")
-                rendered = "\n".join(lines).strip()
+                    rendered = "\n".join(lines).strip()
             else:
                 qset = generate_exam_questions(
                     doc,
@@ -229,6 +225,10 @@ def main(argv: list[str] | None = None) -> int:
                     lines.append("")
                     lines.append(f"**Model Answer:** {q.model_answer}")
                     lines.append("")
+                if args.question_paper is not None:
+                    _write_or_print(format_question_paper_md(qset), args.question_paper, "question paper")
+                if args.answer_key is not None:
+                    _write_or_print(format_answer_key_md(qset), args.answer_key, "answer key")
                 rendered = "\n".join(lines).strip()
         except (FileNotFoundError, ValueError, LLMClientError) as exc:
             print(f"Error: {exc}", file=sys.stderr)
