@@ -64,3 +64,16 @@ Local-first AI study and exam revision assistant built with Python 3.12, `uv`, O
 - **In-Memory PDF Bytes & Export Helpers:** Added `export_markdown_to_pdf_bytes()` in `src/study_forge/generator/pdf_export.py` for stream-based PDF exports alongside file exports.
 - **Targeted Weak-Topic Drill (`--weak-topics` & `--threshold`):** Added `--weak-topics` and `--threshold` flags to `study-forge generate` so practice and flashcard generation can auto-target your lowest-scoring topics from mastery tracking.
 - **Test Suite:** `46` passing `pytest` tests across CLI workflows, session management, PyMuPDF PDF exports, evaluation, flashcards, ingestion, practice, and mastery tracking.
+---
+
+# StudyForge v1.8.0
+
+Local-first AI study and exam revision assistant built with Python 3.12, `uv`, Ollama, Pydantic, PyMuPDF, Streamlit, and `pytest`.
+
+## What's New in v1.8.0
+
+- **PyMuPDF Import Cleanup & Workspace Hygiene:** Migrated deprecated `fitz` imports to `pymupdf` and added `*.code-workspace` to `.gitignore` for clean local workspace isolation.
+- **Streamlit UI Parity (`app.py`):** Added the Spaced-Repetition Review Queue view, automatic weak-topic drill toggle and threshold slider, session rename/bundle controls, and PDF pack download support.
+- **Batch Session Export & Tag Filtering:** Added `--tag` filtering and `--export-all <dir>` batch Markdown bundle export in `sessions.py` and the `study-forge sessions` CLI command.
+- **Mock Exam Score Rollup & Mastery Logging:** Added `ExamRollup` and `summarize_exam_scores()` in `practice.py` along with elapsed-time tracking, score rollups, and one-click mastery logging in the Streamlit evaluation tab.
+- **Test Suite:** `48` passing `pytest` tests across CLI workflows, session management, PyMuPDF PDF exports, evaluation, flashcards, ingestion, practice rollups, and mastery tracking.
