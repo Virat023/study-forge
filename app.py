@@ -13,8 +13,16 @@ from study_forge.generator.flashcards import (
     generate_flashcards,
 )
 from study_forge.generator.llm import LLMClientError, check_ollama_health, list_local_models
-from study_forge.generator.questions import generate_exam_questions
-from study_forge.generator.summaries import extract_formulas, generate_concept_summary
+from study_forge.generator.questions import (
+    format_answer_key_md,
+    format_question_paper_md,
+    generate_exam_questions,
+)
+from study_forge.generator.summaries import (
+    extract_formulas,
+    format_formula_sheet_md,
+    generate_concept_summary,
+)
 from study_forge.practice import SELF_RATINGS, clamp_index, rating_to_score, step_index
 from study_forge.sessions import (
     StudySession,
@@ -345,6 +353,9 @@ with tab_generate:
                 progress_bar.progress(40, text=f"Stage 2/5: {stages[1]}...")
 
                 progress_bar.progress(65, text=f"Stage 3/5: {stages[2]}...")
+                st.session_state.pop("formula_sheet_md", None)
+                st.session_state.pop("question_paper_md", None)
+                st.session_state.pop("answer_key_md", None)
                 if kind == "Concept Summary":
                     raw_out = generate_concept_summary(
                         loaded_doc,
@@ -361,6 +372,7 @@ with tab_generate:
                         temperature=temperature,
                         settings=settings,
                     )
+                    st.session_state["formula_sheet_md"] = format_formula_sheet_md(topic, raw_out)
                 elif kind == "Flashcards":
                     deck = generate_flashcards(
                         loaded_doc,
@@ -397,6 +409,8 @@ with tab_generate:
                     st.session_state["practice_topic"] = qset.topic
                     st.session_state["practice_q_idx"] = 0
                     st.session_state.pop("practice_q_eval", None)
+                    st.session_state["question_paper_md"] = format_question_paper_md(qset)
+                    st.session_state["answer_key_md"] = format_answer_key_md(qset)
                     lines = [f"# Exam Questions: {qset.topic}", ""]
                     for i, q in enumerate(qset.questions, start=1):
                         lines.append(
@@ -459,6 +473,29 @@ with tab_generate:
                         data=st.session_state["flashcard_anki"],
                         file_name=f"{base_stem}_anki.txt",
                         mime="text/plain",
+                    )
+            if st.session_state.get("formula_sheet_md"):
+                st.download_button(
+                    "Formula Sheet (.md)",
+                    data=st.session_state["formula_sheet_md"],
+                    file_name=f"{base_stem}_formulas.md",
+                    mime="text/markdown",
+                )
+            if st.session_state.get("question_paper_md") and st.session_state.get("answer_key_md"):
+                q_dl1, q_dl2 = st.columns(2)
+                with q_dl1:
+                    st.download_button(
+                        "Question Paper Only (.md)",
+                        data=st.session_state["question_paper_md"],
+                        file_name=f"{base_stem}_questions.md",
+                        mime="text/markdown",
+                    )
+                with q_dl2:
+                    st.download_button(
+                        "Answer Key (.md)",
+                        data=st.session_state["answer_key_md"],
+                        file_name=f"{base_stem}_answer_key.md",
+                        mime="text/markdown",
                     )
 
             if st.button("Save Session", key="save_study_session_btn"):

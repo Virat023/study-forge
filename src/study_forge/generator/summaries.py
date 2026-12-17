@@ -100,3 +100,8 @@ def extract_formulas(
         temperature=temperature,
         settings=cfg,
     )
+
+def format_formula_sheet_md(topic: str, formulas_text: str) -> str:
+    clean_topic = topic.strip() or "Formulas & Equations"
+    content = formulas_text.strip()
+    return f"# Formula Sheet: {clean_topic}\n\n{content}\n".strip()
