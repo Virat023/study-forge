@@ -154,5 +154,4 @@ def format_session_bundle_md(session: StudySession) -> str:
                 lines.append(f"   - *Model Answer:* {ans}")
         lines.append("")
 
-    return "
-".join(lines).strip()
+    return "\n".join(lines).strip()
