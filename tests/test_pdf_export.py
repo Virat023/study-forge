@@ -1,0 +1,38 @@
+from pathlib import Path
+import pymupdf
+import pytest
+
+from study_forge import cli
+from study_forge.generator.pdf_export import export_markdown_to_pdf
+
+
+def test_export_markdown_to_pdf_creates_readable_pdf(tmp_path: Path):
+    out_pdf = tmp_path / "exports" / "summary.pdf"
+    content = "# Operating Systems\n\nDeadlock prevention requires breaking one of the Coffman conditions."
+    saved = export_markdown_to_pdf(content, out_pdf)
+    assert saved.exists()
+    assert saved.stat().st_size > 0
+
+    doc = pymupdf.open(str(saved))
+    try:
+        assert len(doc) >= 1
+        extracted = "\n".join(page.get_text("text") for page in doc)
+        assert "Deadlock prevention" in extracted
+    finally:
+        doc.close()
+
+
+def test_export_markdown_to_pdf_rejects_empty(tmp_path: Path):
+    with pytest.raises(ValueError):
+        export_markdown_to_pdf("   ", tmp_path / "empty.pdf")
+
+
+def test_cli_generate_with_pdf_flag(tmp_path: Path, monkeypatch):
+    doc_file = tmp_path / "notes.md"
+    doc_file.write_text("# OS\nPaging maps virtual pages to physical frames.", encoding="utf-8")
+    pdf_out = tmp_path / "out.pdf"
+
+    monkeypatch.setattr(cli, "generate_concept_summary", lambda *args, **kwargs: "# OS Summary\nPaging maps virtual pages to physical frames.")
+    rc = cli.main(["generate", str(doc_file), "--kind", "summary", "--topic", "Paging", "--pdf", str(pdf_out)])
+    assert rc == 0
+    assert pdf_out.exists()
