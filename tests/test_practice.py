@@ -1,4 +1,4 @@
-﻿import pytest
+import pytest
 
 from study_forge.practice import clamp_index, rating_to_score, step_index
 
@@ -18,3 +18,15 @@ def test_rating_to_score_valid_and_invalid():
     assert rating_to_score("Confident") == 95.0
     with pytest.raises(ValueError):
         rating_to_score("Unknown")
+
+def test_summarize_exam_scores():
+    from study_forge.practice import ExamRollup, summarize_exam_scores
+
+    empty = summarize_exam_scores([])
+    assert empty == ExamRollup(question_count=0, awarded_marks=0.0, max_marks=0.0, percentage=0.0)
+
+    summary = summarize_exam_scores([(8.0, 10.0), (4.5, 5.0), (12.0, 10.0)])
+    assert summary.question_count == 3
+    assert summary.awarded_marks == 22.5
+    assert summary.max_marks == 25.0
+    assert summary.percentage == 90.0

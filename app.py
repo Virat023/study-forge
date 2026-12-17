@@ -23,7 +23,7 @@ from study_forge.generator.summaries import (
     format_formula_sheet_md,
     generate_concept_summary,
 )
-from study_forge.practice import SELF_RATINGS, clamp_index, rating_to_score, step_index
+from study_forge.practice import summarize_exam_scores, SELF_RATINGS, clamp_index, rating_to_score, step_index
 from study_forge.sessions import (
     StudySession,
     build_session_id,
@@ -753,6 +753,42 @@ with tab_evaluate:
                 st.divider()
                 st.markdown("**Suggested Model Answer**")
                 st.markdown(ev_data["improved_answer"])
+
+
+        st.divider()
+        st.markdown("**Mock Exam Score Rollup**")
+        exam_scores = st.session_state.setdefault("mock_exam_scores", [])
+        elapsed_mins = st.number_input(
+            "Elapsed Time (minutes, optional)",
+            min_value=0,
+            max_value=300,
+            value=0,
+            step=5,
+            key="mock_exam_elapsed_mins",
+        )
+        if "ev" in locals() and getattr(ev, "max_marks", 0) > 0:
+            if st.button("Add Current Evaluation to Mock Exam", key="add_mock_exam_score_btn"):
+                exam_scores.append((float(ev.awarded_marks), float(ev.max_marks)))
+                st.session_state["mock_exam_scores"] = exam_scores
+
+        rollup = summarize_exam_scores(exam_scores)
+        r_c1, r_c2, r_c3 = st.columns(3)
+        r_c1.metric("Questions Logged", rollup.question_count)
+        r_c2.metric("Total Marks", f"{rollup.awarded_marks} / {rollup.max_marks}")
+        r_c3.metric("Mock Score (%)", f"{rollup.percentage}%")
+        if elapsed_mins > 0:
+            st.caption(f"Recorded pace: {elapsed_mins} min")
+
+        log_cols = st.columns([1.2, 1])
+        with log_cols[0]:
+            if st.button("Log Mock Exam to Mastery", key="log_mock_exam_mastery_btn", disabled=rollup.question_count == 0):
+                target_eval_topic = eval_topic.strip() if "eval_topic" in locals() and eval_topic.strip() else "General Revision"
+                record_attempt(topic=target_eval_topic, score=rollup.percentage, settings=settings)
+                st.success(f"Logged {rollup.percentage}% for '{target_eval_topic}' to mastery.")
+        with log_cols[1]:
+            if st.button("Reset Rollup", key="reset_mock_exam_btn", disabled=rollup.question_count == 0):
+                st.session_state["mock_exam_scores"] = []
+                st.rerun()
 
 with tab_mastery:
     records = load_mastery(settings=settings)

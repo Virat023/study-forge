@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 SELF_RATINGS: dict[str, float] = {
     "Needs Work": 40.0,
@@ -24,3 +24,35 @@ def rating_to_score(label: str) -> float:
     if key not in SELF_RATINGS:
         raise ValueError(f"Unknown self-rating label: {label!r}")
     return SELF_RATINGS[key]
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class ExamRollup:
+    question_count: int
+    awarded_marks: float
+    max_marks: float
+    percentage: float
+
+
+def summarize_exam_scores(items: list[tuple[float, float]]) -> ExamRollup:
+    """Roll up (awarded_marks, max_marks) pairs into an overall mock-exam summary."""
+    if not items:
+        return ExamRollup(question_count=0, awarded_marks=0.0, max_marks=0.0, percentage=0.0)
+
+    total_max = 0.0
+    total_awarded = 0.0
+    for awarded, max_m in items:
+        safe_max = max(0.0, float(max_m))
+        safe_awarded = max(0.0, min(float(awarded), safe_max)) if safe_max > 0 else 0.0
+        total_max += safe_max
+        total_awarded += safe_awarded
+
+    pct = round((total_awarded / total_max) * 100.0, 2) if total_max > 0 else 0.0
+    return ExamRollup(
+        question_count=len(items),
+        awarded_marks=round(total_awarded, 2),
+        max_marks=round(total_max, 2),
+        percentage=pct,
+    )
