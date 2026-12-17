@@ -28,3 +28,15 @@ Local-first AI study and exam revision assistant built with Python 3.12, `uv`, O
 - **CLI Export Format Option:** Added `--format {md,csv,anki}` to `study-forge generate --kind flashcards` for exporting flashcard decks directly to CSV or Anki-ready `.txt` files.
 - **Streamlit Flashcard Downloads:** Added **Flashcards (.csv)** and **Anki Import (.txt)** download buttons alongside Markdown study pack exports when generating flashcards in `app.py`.
 - **Expanded Automated Test Suite:** Added `tests/test_flashcards_export.py` and CLI integration tests (`28` passing `pytest` tests total).
+---
+
+# StudyForge v1.5.0
+
+Local-first AI study and exam revision assistant built with Python 3.12, `uv`, Ollama, Pydantic, PyMuPDF, Streamlit, and `pytest`.
+
+## What's New in v1.5.0
+
+- **PyMuPDF Migration:** Replaced deprecated `fitz` imports with `pymupdf` in `src/study_forge/ingestion/document_loader.py`.
+- **Session Tags & Filtering:** Added `tags` to `StudySession` and `filter_sessions()` in `src/study_forge/sessions.py`, with tag input and search/kind filtering in the Streamlit sidebar.
+- **CLI Session Management & Exports:** Added the `sessions` subcommand (`--list`, `--show`, `--delete`, `--query`, `--kind`) and `--formula-sheet`, `--question-paper`, and `--answer-key` flags on `generate` in `src/study_forge/cli.py`.
+- **Test Suite:** `38` passing `pytest` tests covering CLI session/export workflows, session persistence/filtering, evaluation, flashcards, ingestion, practice, and mastery tracking.
