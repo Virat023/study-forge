@@ -23,7 +23,7 @@ from study_forge.generator.summaries import (
     format_formula_sheet_md,
     generate_concept_summary,
 )
-from study_forge.practice import summarize_exam_scores, SELF_RATINGS, clamp_index, rating_to_score, step_index
+from study_forge.practice import compute_exam_timer, summarize_exam_scores, SELF_RATINGS, clamp_index, rating_to_score, step_index
 from study_forge.sessions import (
     StudySession,
     build_session_id,
@@ -757,6 +757,50 @@ with tab_evaluate:
 
 
         st.divider()
+        st.markdown("**Mock Exam Timer**")
+        import time as _time
+
+        timer_duration = st.number_input(
+            "Exam Duration (minutes)",
+            min_value=5,
+            max_value=300,
+            value=60,
+            step=5,
+            key="mock_exam_duration_mins",
+        )
+        t_elapsed_before = float(st.session_state.get("mock_exam_elapsed_sec", 0.0))
+        t_running_since = st.session_state.get("mock_exam_running_since")
+        snap = compute_exam_timer(
+            duration_minutes=int(timer_duration),
+            elapsed_before_seconds=t_elapsed_before,
+            running_since_epoch=t_running_since,
+            now_epoch=_time.time(),
+        )
+
+        tc1, tc2, tc3, tc4 = st.columns([1, 1, 1, 1.4])
+        with tc1:
+            if st.button("Start", key="exam_timer_start_btn", disabled=t_running_since is not None, use_container_width=True):
+                st.session_state["mock_exam_running_since"] = _time.time()
+                st.rerun()
+        with tc2:
+            if st.button("Pause", key="exam_timer_pause_btn", disabled=t_running_since is None, use_container_width=True):
+                st.session_state["mock_exam_elapsed_sec"] = float(snap.elapsed_seconds)
+                st.session_state["mock_exam_running_since"] = None
+                st.rerun()
+        with tc3:
+            if st.button("Reset Timer", key="exam_timer_reset_btn", use_container_width=True):
+                st.session_state["mock_exam_elapsed_sec"] = 0.0
+                st.session_state["mock_exam_running_since"] = None
+                st.rerun()
+        with tc4:
+            rem_abs = abs(snap.remaining_seconds)
+            mm, ss = divmod(rem_abs, 60)
+            prefix = "Overtime +" if snap.is_overtime else "Remaining "
+            st.metric("Countdown", f"{prefix}{mm:02d}:{ss:02d}")
+
+        if snap.elapsed_minutes > 0 and st.session_state.get("mock_exam_elapsed_mins", 0) == 0:
+            st.session_state["mock_exam_elapsed_mins"] = int(snap.elapsed_minutes)
+
         st.markdown("**Mock Exam Score Rollup**")
         exam_scores = st.session_state.setdefault("mock_exam_scores", [])
         elapsed_mins = st.number_input(

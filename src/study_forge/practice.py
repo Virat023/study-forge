@@ -56,3 +56,30 @@ def summarize_exam_scores(items: list[tuple[float, float]]) -> ExamRollup:
         max_marks=round(total_max, 2),
         percentage=pct,
     )
+
+@dataclass(frozen=True)
+class ExamTimerSnapshot:
+    elapsed_seconds: int
+    remaining_seconds: int
+    elapsed_minutes: int
+    is_overtime: bool
+
+
+def compute_exam_timer(
+    *,
+    duration_minutes: int,
+    elapsed_before_seconds: float = 0.0,
+    running_since_epoch: float | None = None,
+    now_epoch: float = 0.0,
+) -> ExamTimerSnapshot:
+    """Compute elapsed/remaining exam time without relying on wall-clock side effects."""
+    safe_duration_sec = max(0, int(duration_minutes)) * 60
+    active_delta = max(0.0, float(now_epoch) - float(running_since_epoch)) if running_since_epoch is not None else 0.0
+    total_elapsed = max(0, int(max(0.0, float(elapsed_before_seconds)) + active_delta))
+    remaining = safe_duration_sec - total_elapsed
+    return ExamTimerSnapshot(
+        elapsed_seconds=total_elapsed,
+        remaining_seconds=remaining,
+        elapsed_minutes=total_elapsed // 60,
+        is_overtime=remaining < 0,
+    )
