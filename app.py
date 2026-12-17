@@ -123,11 +123,13 @@ def _load_scoped_uploads(
 
 with st.sidebar:
     st.header("Configuration")
-    available_models: list[str] = []
-    try:
-        available_models = list_local_models(settings)
-    except Exception:
-        available_models = []
+    if "available_models" not in st.session_state:
+        try:
+            st.session_state["available_models"] = list_local_models(settings)
+        except Exception:
+            st.session_state["available_models"] = []
+
+    available_models = st.session_state["available_models"]
 
     if available_models:
         default_idx = (
@@ -147,6 +149,19 @@ with st.sidebar:
             value=settings.model_name,
             help="Enter an Ollama model name (no local models detected yet).",
         )
+
+    if st.button("Refresh Models", key="refresh_ollama_models_btn", use_container_width=True):
+        try:
+            refreshed = list_local_models(settings)
+            st.session_state["available_models"] = refreshed
+            if refreshed:
+                st.success(f"Found {len(refreshed)} local model(s).")
+            else:
+                st.info("No local models returned by Ollama.")
+        except Exception as exc:
+            st.session_state["available_models"] = []
+            st.warning(f"Could not reach Ollama: {exc}")
+        st.rerun()
     temperature = st.slider(
         "Temperature",
         min_value=0.0,
