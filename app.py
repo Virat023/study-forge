@@ -28,6 +28,7 @@ from study_forge.sessions import (
     StudySession,
     build_session_id,
     delete_session,
+    filter_sessions,
     list_sessions,
     load_session,
     save_session,
@@ -168,10 +169,21 @@ with st.sidebar:
 
     st.divider()
     st.subheader("Saved Sessions")
-    saved_sessions = list_sessions(settings=settings)
+    all_sessions = list_sessions(settings=settings)
+    if all_sessions:
+        search_q = st.text_input("Filter Sessions", value="", placeholder="Topic, tag, or source...", key="session_search_q")
+        kind_opts = ["all"] + sorted({s.kind for s in all_sessions if s.kind})
+        kind_filter = st.selectbox("Session Type", options=kind_opts, key="session_kind_filter")
+        saved_sessions = filter_sessions(all_sessions, query=search_q, kind=kind_filter)
+    else:
+        saved_sessions = []
     if saved_sessions:
         session_labels = {
-            s.session_id: f"{s.topic} ({s.kind}) ? {s.created_at[:19]}"
+            s.session_id: (
+                f"{s.topic} ({s.kind})"
+                + (f" [{', '.join(s.tags)}]" if s.tags else "")
+                + f" ? {s.created_at[:19]}"
+            )
             for s in saved_sessions
         }
         selected_sid = st.selectbox(
@@ -498,14 +510,22 @@ with tab_generate:
                         mime="text/markdown",
                     )
 
+            session_tags_raw = st.text_input(
+                "Session Tags (comma-separated)",
+                value="",
+                placeholder="e.g., unit1, midterm, formulas",
+                key="study_session_tags_input",
+            )
             if st.button("Save Session", key="save_study_session_btn"):
                 sources_raw = st.session_state.get("study_sources", "")
                 sources_list = [s.strip() for s in sources_raw.split(",") if s.strip()]
+                tags_list = [t.strip() for t in session_tags_raw.split(",") if t.strip()]
                 sess = StudySession(
                     session_id=build_session_id(st.session_state.get("practice_topic") or topic or "study_pack"),
                     topic=st.session_state.get("practice_topic") or topic or "General Revision",
                     kind=st.session_state.get("study_kind", "study_pack"),
                     sources=sources_list,
+                    tags=tags_list,
                     markdown_output=st.session_state["study_output"],
                     cards=list(st.session_state.get("practice_cards") or []),
                     questions=list(st.session_state.get("practice_questions") or []),

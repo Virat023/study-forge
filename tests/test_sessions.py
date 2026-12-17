@@ -2,6 +2,7 @@
 
 from study_forge.config import Settings
 from study_forge.sessions import (
+    filter_sessions,
     StudySession,
     build_session_id,
     delete_session,
@@ -44,3 +45,12 @@ def test_load_missing_session_raises(tmp_path):
     settings = Settings(data_dir=tmp_path)
     with pytest.raises(FileNotFoundError):
         load_session("does_not_exist", settings)
+
+
+def test_filter_sessions():
+    s1 = StudySession(session_id="a", topic="Operating Systems", kind="flashcards", tags=["deadlock", "midterm"])
+    s2 = StudySession(session_id="b", topic="Computer Networks", kind="questions", tags=["tcp"])
+    assert len(filter_sessions([s1, s2], query="deadlock")) == 1
+    assert filter_sessions([s1, s2], query="deadlock")[0].session_id == "a"
+    assert len(filter_sessions([s1, s2], kind="questions")) == 1
+    assert filter_sessions([s1, s2], kind="questions")[0].session_id == "b"
