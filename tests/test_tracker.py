@@ -1,3 +1,4 @@
+from study_forge.tracker import summarize_mastery
 from pathlib import Path
 import pytest
 
