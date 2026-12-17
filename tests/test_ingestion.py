@@ -1,5 +1,5 @@
 from pathlib import Path
-import fitz
+import pymupdf
 import pytest
 
 from study_forge.ingestion.document_loader import (
@@ -42,7 +42,7 @@ def test_load_txt_document(tmp_path: Path):
 
 def test_load_pdf_extracts_pages_and_numbers(tmp_path: Path):
     pdf_file = tmp_path / "sample_lecture.pdf"
-    pdf = fitz.open()
+    pdf = pymupdf.open()
     page1 = pdf.new_page()
     page1.insert_text((72, 72), "TCP Congestion Control\nSlow start doubles cwnd per RTT.")
     page2 = pdf.new_page()
@@ -63,7 +63,7 @@ def test_load_pdf_page_range_and_bounds(tmp_path: Path):
         parse_page_range("1-3", page_count=2)
 
     pdf_file = tmp_path / "three_pages.pdf"
-    pdf = fitz.open()
+    pdf = pymupdf.open()
     for idx in range(1, 4):
         p = pdf.new_page()
         p.insert_text((72, 72), f"Page {idx} content")

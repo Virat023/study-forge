@@ -11,3 +11,6 @@ build/
 data/sessions/*.json
 
 data/
+
+# Local VS Code workspace
+*.code-workspace
