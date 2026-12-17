@@ -139,3 +139,32 @@ def build_revision_plan(
             )
         )
     return plan
+
+class MasterySummary(BaseModel):
+    topic_count: int = Field(default=0, ge=0)
+    total_attempts: int = Field(default=0, ge=0)
+    overall_average: float = Field(default=0.0, ge=0.0, le=100.0)
+    strongest_topic: str | None = None
+    weakest_topic: str | None = None
+
+
+def summarize_mastery(
+    *,
+    mastery_path: Path | None = None,
+    settings: Settings | None = None,
+) -> MasterySummary:
+    records = list(load_mastery(mastery_path=mastery_path, settings=settings).values())
+    if not records:
+        return MasterySummary()
+    total_attempts = sum(r.attempts for r in records)
+    weighted_sum = sum(r.average_score * max(1, r.attempts) for r in records)
+    denom = sum(max(1, r.attempts) for r in records)
+    overall_avg = round(weighted_sum / denom, 1)
+    by_avg = sorted(records, key=lambda r: (r.average_score, r.best_score))
+    return MasterySummary(
+        topic_count=len(records),
+        total_attempts=total_attempts,
+        overall_average=overall_avg,
+        strongest_topic=by_avg[-1].topic,
+        weakest_topic=by_avg[0].topic,
+    )
