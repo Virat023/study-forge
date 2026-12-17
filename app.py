@@ -16,6 +16,14 @@ from study_forge.generator.llm import LLMClientError, check_ollama_health, list_
 from study_forge.generator.questions import generate_exam_questions
 from study_forge.generator.summaries import extract_formulas, generate_concept_summary
 from study_forge.practice import SELF_RATINGS, clamp_index, rating_to_score, step_index
+from study_forge.sessions import (
+    StudySession,
+    build_session_id,
+    delete_session,
+    list_sessions,
+    load_session,
+    save_session,
+)
 from study_forge.ingestion.document_loader import LoadedDocument, load_documents
 from study_forge.tracker import build_revision_plan, load_mastery, record_attempt
 
@@ -149,6 +157,43 @@ with st.sidebar:
             value=settings.model_name,
             help="Enter an Ollama model name (no local models detected yet).",
         )
+
+    st.divider()
+    st.subheader("Saved Sessions")
+    saved_sessions = list_sessions(settings=settings)
+    if saved_sessions:
+        session_labels = {
+            s.session_id: f"{s.topic} ({s.kind}) ? {s.created_at[:19]}"
+            for s in saved_sessions
+        }
+        selected_sid = st.selectbox(
+            "Select Session",
+            options=[s.session_id for s in saved_sessions],
+            format_func=lambda sid: session_labels.get(sid, sid),
+            key="saved_session_select",
+        )
+        s_cols = st.columns(2)
+        with s_cols[0]:
+            if st.button("Load", key="load_session_btn", use_container_width=True):
+                loaded_sess = load_session(selected_sid, settings=settings)
+                st.session_state["study_output"] = loaded_sess.markdown_output
+                st.session_state["study_sources"] = ", ".join(loaded_sess.sources)
+                st.session_state["study_filename"] = f"{loaded_sess.session_id}.md"
+                st.session_state["study_kind"] = loaded_sess.kind
+                st.session_state["practice_topic"] = loaded_sess.topic
+                st.session_state["practice_cards"] = list(loaded_sess.cards)
+                st.session_state["practice_card_idx"] = 0
+                st.session_state["practice_show_back"] = False
+                st.session_state["practice_questions"] = list(loaded_sess.questions)
+                st.session_state["practice_q_idx"] = 0
+                st.session_state.pop("practice_q_eval", None)
+                st.rerun()
+        with s_cols[1]:
+            if st.button("Delete", key="delete_session_btn", use_container_width=True):
+                delete_session(selected_sid, settings=settings)
+                st.rerun()
+    else:
+        st.caption("No saved sessions yet.")
 
     if st.button("Refresh Models", key="refresh_ollama_models_btn", use_container_width=True):
         try:
@@ -375,6 +420,7 @@ with tab_generate:
                 st.session_state["study_filename"] = (
                     f"{topic.strip().lower().replace(' ', '_') or 'study_pack'}.md"
                 )
+                st.session_state["study_kind"] = kind.lower()
             except (LLMClientError, ValueError) as exc:
                 progress_bar.empty()
                 st.error(f"Generation failed: {exc}")
@@ -414,6 +460,21 @@ with tab_generate:
                         file_name=f"{base_stem}_anki.txt",
                         mime="text/plain",
                     )
+
+            if st.button("Save Session", key="save_study_session_btn"):
+                sources_raw = st.session_state.get("study_sources", "")
+                sources_list = [s.strip() for s in sources_raw.split(",") if s.strip()]
+                sess = StudySession(
+                    session_id=build_session_id(st.session_state.get("practice_topic") or topic or "study_pack"),
+                    topic=st.session_state.get("practice_topic") or topic or "General Revision",
+                    kind=st.session_state.get("study_kind", "study_pack"),
+                    sources=sources_list,
+                    markdown_output=st.session_state["study_output"],
+                    cards=list(st.session_state.get("practice_cards") or []),
+                    questions=list(st.session_state.get("practice_questions") or []),
+                )
+                saved_path = save_session(sess, settings=settings)
+                st.success(f"Saved session `{sess.session_id}` to `{saved_path.name}`.")
 
     has_cards = bool(st.session_state.get("practice_cards"))
     has_questions = bool(st.session_state.get("practice_questions"))
