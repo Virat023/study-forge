@@ -1,11 +1,11 @@
 from pathlib import Path
-import fitz
+import pymupdf
 
 from study_forge import cli
 
 
 def _make_sample_pdf(path: Path) -> Path:
-    pdf = fitz.open()
+    pdf = pymupdf.open()
     for idx, topic_text in enumerate(
         [
             "Unit 1: Process Scheduling\nRound robin uses a time quantum.",
