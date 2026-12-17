@@ -162,3 +162,21 @@ def test_generate_exam_questions_parses_marks_and_type(monkeypatch):
     assert len(qset.questions) == 1
     assert qset.questions[0].question_type == "long"
     assert qset.questions[0].marks == 15
+
+def test_list_local_models_returns_sorted_unique_names(monkeypatch):
+    from types import SimpleNamespace
+    from study_forge.generator import llm
+
+    class FakeClient:
+        def list(self):
+            return SimpleNamespace(
+                models=[
+                    SimpleNamespace(model="qwen3:1.7b"),
+                    SimpleNamespace(model="llama3.2:3b"),
+                    SimpleNamespace(model="qwen3:1.7b"),
+                    SimpleNamespace(model="", name="gemma3:4b"),
+                ]
+            )
+
+    monkeypatch.setattr(llm, "build_client", lambda settings=None: FakeClient())
+    assert llm.list_local_models() == ["gemma3:4b", "llama3.2:3b", "qwen3:1.7b"]
