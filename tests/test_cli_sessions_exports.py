@@ -118,3 +118,50 @@ def test_cli_sessions_tag_filter_and_export_all(tmp_path: Path, monkeypatch, cap
     assert exported_file.exists()
     assert "Coffman conditions." in exported_file.read_text(encoding="utf-8")
     assert not (export_dir / "s-db-1_bundle.md").exists()
+
+
+def test_cli_sessions_zip_export_and_import(tmp_path: Path, monkeypatch, capsys):
+    from study_forge import cli
+    from study_forge.config import Settings
+    from study_forge.sessions import StudySession, load_session, save_session
+
+    src_cfg = Settings(data_dir=tmp_path / "src_data")
+    dst_cfg = Settings(data_dir=tmp_path / "dst_data")
+    monkeypatch.setattr(cli, "get_settings", lambda: src_cfg)
+
+    save_session(
+        StudySession(
+            session_id="s-net-1",
+            topic="TCP Congestion",
+            kind="summary",
+            tags=["cn"],
+            markdown_output="# TCP Congestion\nAIMD window.",
+        ),
+        settings=src_cfg,
+    )
+
+    archive = tmp_path / "sessions_backup.zip"
+    assert cli.main(["sessions", "--export-zip", str(archive)]) == 0
+    assert archive.exists()
+
+    monkeypatch.setattr(cli, "get_settings", lambda: dst_cfg)
+    save_session(
+        StudySession(
+            session_id="s-net-1",
+            topic="Old Topic",
+            kind="summary",
+            tags=["cn"],
+            markdown_output="# Old",
+        ),
+        settings=dst_cfg,
+    )
+
+    # Skips existing without --overwrite
+    assert cli.main(["sessions", "--import-zip", str(archive)]) == 0
+    assert "Imported 0 session(s)" in capsys.readouterr().out
+    assert load_session("s-net-1", settings=dst_cfg).topic == "Old Topic"
+
+    # Restores with --overwrite
+    assert cli.main(["sessions", "--import-zip", str(archive), "--overwrite"]) == 0
+    assert "Imported 1 session(s)" in capsys.readouterr().out
+    assert load_session("s-net-1", settings=dst_cfg).topic == "TCP Congestion"
