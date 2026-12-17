@@ -1,0 +1,78 @@
+﻿from __future__ import annotations
+
+import json
+import re
+from datetime import datetime, timezone
+from pathlib import Path
+
+from pydantic import BaseModel, Field
+
+from study_forge.config import Settings, get_settings
+
+
+class StudySession(BaseModel):
+    session_id: str
+    topic: str
+    kind: str = "study_pack"
+    sources: list[str] = Field(default_factory=list)
+    markdown_output: str = ""
+    cards: list[dict] = Field(default_factory=list)
+    questions: list[dict] = Field(default_factory=list)
+    created_at: str = Field(
+        default_factory=lambda: datetime.now(timezone.utc).isoformat(timespec="seconds")
+    )
+
+
+def build_session_id(topic: str) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "_", topic.strip().lower()).strip("_") or "study_pack"
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+    return f"{slug}_{stamp}"
+
+
+def _session_path(session_id: str, settings: Settings | None = None) -> Path:
+    cfg = settings or get_settings()
+    safe_id = re.sub(r"[^a-zA-Z0-9_\-]", "", session_id.strip())
+    if not safe_id:
+        raise ValueError("session_id must not be empty.")
+    return cfg.sessions_dir / f"{safe_id}.json"
+
+
+def save_session(session: StudySession, settings: Settings | None = None) -> Path:
+    cfg = settings or get_settings()
+    cfg.sessions_dir.mkdir(parents=True, exist_ok=True)
+    path = _session_path(session.session_id, cfg)
+    path.write_text(
+        json.dumps(session.model_dump(), indent=2, ensure_ascii=False),
+        encoding="utf-8",
+    )
+    return path
+
+
+def list_sessions(settings: Settings | None = None) -> list[StudySession]:
+    cfg = settings or get_settings()
+    if not cfg.sessions_dir.exists():
+        return []
+    sessions: list[StudySession] = []
+    for path in cfg.sessions_dir.glob("*.json"):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            sessions.append(StudySession.model_validate(data))
+        except Exception:
+            continue
+    return sorted(sessions, key=lambda s: s.created_at, reverse=True)
+
+
+def load_session(session_id: str, settings: Settings | None = None) -> StudySession:
+    path = _session_path(session_id, settings)
+    if not path.exists():
+        raise FileNotFoundError(f"Session '{session_id}' not found.")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return StudySession.model_validate(data)
+
+
+def delete_session(session_id: str, settings: Settings | None = None) -> bool:
+    path = _session_path(session_id, settings)
+    if not path.exists():
+        return False
+    path.unlink()
+    return True
