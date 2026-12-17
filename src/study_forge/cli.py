@@ -22,7 +22,14 @@ from study_forge.generator.summaries import (
     format_formula_sheet_md,
     generate_concept_summary,
 )
-from study_forge.sessions import delete_session, filter_sessions, list_sessions, load_session
+from study_forge.sessions import (
+    delete_session,
+    filter_sessions,
+    format_session_bundle_md,
+    list_sessions,
+    load_session,
+    rename_session,
+)
 from study_forge.ingestion.document_loader import load_documents
 from study_forge.tracker import build_revision_plan, load_mastery, record_attempt
 
@@ -129,6 +136,10 @@ def build_parser() -> argparse.ArgumentParser:
     sessions_parser.add_argument("--delete", default=None, help="Delete a saved session by session_id")
     sessions_parser.add_argument("--query", default="", help="Filter sessions by topic, tag, or source")
     sessions_parser.add_argument("--kind", default="all", help="Filter sessions by kind (e.g., flashcards, questions)")
+    sessions_parser.add_argument("--rename", default=None, help="Rename a session's topic (requires --session-id)")
+    sessions_parser.add_argument("--session-id", default=None, help="Target session_id for --rename or --bundle")
+    sessions_parser.add_argument("--tags", default=None, help="Comma-separated tags when renaming a session")
+    sessions_parser.add_argument("--bundle", type=Path, default=None, help="Export full session bundle Markdown to file")
 
     return parser
 
@@ -314,6 +325,33 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "sessions":
+        if args.rename:
+            if not args.session_id:
+                print("Error: --session-id is required with --rename.", file=sys.stderr)
+                return 1
+            parsed_tags = (
+                [t.strip() for t in args.tags.split(",") if t.strip()]
+                if args.tags is not None
+                else None
+            )
+            try:
+                updated = rename_session(args.session_id, args.rename, new_tags=parsed_tags, settings=settings)
+            except (FileNotFoundError, ValueError) as exc:
+                print(f"Error: {exc}", file=sys.stderr)
+                return 1
+            print(f"Renamed session '{updated.session_id}' to '{updated.topic}'.")
+            return 0
+        if args.bundle is not None:
+            if not args.session_id:
+                print("Error: --session-id is required with --bundle.", file=sys.stderr)
+                return 1
+            try:
+                sess = load_session(args.session_id, settings=settings)
+            except (FileNotFoundError, ValueError) as exc:
+                print(f"Error: {exc}", file=sys.stderr)
+                return 1
+            _write_or_print(format_session_bundle_md(sess), args.bundle, "session bundle")
+            return 0
         if args.delete:
             deleted = delete_session(args.delete, settings=settings)
             if not deleted:
