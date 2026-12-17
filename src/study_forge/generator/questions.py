@@ -119,3 +119,25 @@ def generate_exam_questions(
         )
 
     return QuestionSet(topic=clean_topic, questions=questions[:total_requested])
+
+def format_question_paper_md(qset: QuestionSet) -> str:
+    lines = [f"# Question Paper: {qset.topic}", ""]
+    total_marks = sum(q.marks for q in qset.questions)
+    lines.append(f"**Total Questions:** {len(qset.questions)} | **Total Marks:** {total_marks}")
+    lines.append("")
+    for idx, q in enumerate(qset.questions, start=1):
+        lines.append(f"### Q{idx} ({q.question_type.upper()} | {q.marks} Marks | *{q.source_ref}*)")
+        lines.append(q.question)
+        lines.append("")
+    return "\n".join(lines).strip()
+
+
+def format_answer_key_md(qset: QuestionSet) -> str:
+    lines = [f"# Answer Key: {qset.topic}", ""]
+    for idx, q in enumerate(qset.questions, start=1):
+        lines.append(f"### Q{idx} ({q.question_type.upper()} | {q.marks} Marks | *{q.source_ref}*)")
+        lines.append(f"**Question:** {q.question}")
+        lines.append("")
+        lines.append(f"**Model Answer:** {q.model_answer}")
+        lines.append("")
+    return "\n".join(lines).strip()
