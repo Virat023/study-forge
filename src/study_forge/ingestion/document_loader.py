@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Literal
-import fitz
+import pymupdf
 from pydantic import BaseModel, Field
 
 
@@ -166,7 +166,7 @@ def _split_paragraphs(text: str, max_chars: int = 1400) -> list[str]:
 
 
 def _load_pdf(path: Path, pages: str | Iterable[int] | None = None) -> LoadedDocument:
-    doc = fitz.open(path)
+    doc = pymupdf.open(path)
     try:
         total_pages = len(doc)
         selected_pages = parse_page_range(pages, page_count=total_pages)
