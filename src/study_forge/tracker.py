@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from pydantic import BaseModel, Field
 
@@ -168,3 +168,105 @@ def summarize_mastery(
         strongest_topic=by_avg[-1].topic,
         weakest_topic=by_avg[0].topic,
     )
+
+class ReviewQueueItem(BaseModel):
+    topic: str
+    rank: int = Field(ge=1)
+    urgency_score: float = Field(ge=0.0)
+    average_score: float = Field(ge=0.0, le=100.0)
+    last_score: float = Field(ge=0.0, le=100.0)
+    attempts: int = Field(default=0, ge=0)
+    days_since_review: float = Field(default=0.0, ge=0.0)
+    recommended_interval_days: int = Field(default=1, ge=1)
+    due_now: bool = True
+    suggested_action: str
+
+
+def _parse_iso_dt(value: str) -> datetime | None:
+    if not value:
+        return None
+    try:
+        dt = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def _interval_days(rec: TopicMasteryRecord) -> int:
+    if rec.average_score < 50.0:
+        return 1
+    base = 1 if rec.attempts <= 1 else min(14, 2 ** min(rec.attempts - 1, 3))
+    if rec.average_score >= 85.0:
+        return min(21, base * 2)
+    return base
+
+
+def build_review_queue(
+    threshold: float = 75.0,
+    *,
+    max_items: int = 10,
+    now: datetime | None = None,
+    mastery_path: Path | None = None,
+    settings: Settings | None = None,
+) -> list[ReviewQueueItem]:
+    records = load_mastery(mastery_path=mastery_path, settings=settings)
+    if not records or max_items <= 0:
+        return []
+
+    ref_now = (
+        now.astimezone(timezone.utc)
+        if (now is not None and now.tzinfo is not None)
+        else ((now or datetime.now(timezone.utc)).replace(tzinfo=timezone.utc))
+    )
+
+    scored: list[tuple[float, ReviewQueueItem]] = []
+    for rec in records.values():
+        dt = _parse_iso_dt(rec.updated_at)
+        elapsed_days = (
+            max(0.0, (ref_now - dt).total_seconds() / 86400.0)
+            if dt is not None
+            else 7.0
+        )
+        interval = _interval_days(rec)
+        overdue_ratio = elapsed_days / max(1, interval)
+        due_now = (
+            rec.average_score < threshold
+            or rec.last_score < threshold
+            or elapsed_days >= float(interval)
+        )
+        score_deficit = max(0.0, 100.0 - rec.average_score)
+        dip_penalty = max(0.0, rec.average_score - rec.last_score) * 0.5
+        urgency = round(score_deficit + dip_penalty + (overdue_ratio * 15.0), 2)
+
+        if rec.average_score < 50.0:
+            action = "Rebuild core concepts and run short active-recall drills today."
+        elif elapsed_days >= float(interval):
+            action = f"Spaced review due ({interval}d interval): re-test without notes."
+        else:
+            action = "Reinforce with mixed exam questions to raise mastery above target."
+
+        scored.append(
+            (
+                urgency,
+                ReviewQueueItem(
+                    topic=rec.topic,
+                    rank=1,
+                    urgency_score=urgency,
+                    average_score=rec.average_score,
+                    last_score=rec.last_score,
+                    attempts=rec.attempts,
+                    days_since_review=round(elapsed_days, 1),
+                    recommended_interval_days=interval,
+                    due_now=due_now,
+                    suggested_action=action,
+                ),
+            )
+        )
+
+    scored.sort(key=lambda pair: (-pair[0], pair[1].average_score, pair[1].topic))
+    items: list[ReviewQueueItem] = []
+    for idx, (_, item) in enumerate(scored[:max_items], start=1):
+        items.append(item.model_copy(update={"rank": idx}))
+    return items
