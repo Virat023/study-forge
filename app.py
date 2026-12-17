@@ -34,7 +34,14 @@ from study_forge.sessions import (
     save_session,
 )
 from study_forge.ingestion.document_loader import LoadedDocument, load_documents
-from study_forge.tracker import build_revision_plan, load_mastery, record_attempt, summarize_mastery
+from study_forge.tracker import (
+    build_review_queue,
+    build_revision_plan,
+    get_weak_topics,
+    load_mastery,
+    record_attempt,
+    summarize_mastery,
+)
 
 
 st.set_page_config(
@@ -799,6 +806,21 @@ with tab_mastery:
             step=5.0,
         )
         plan = build_revision_plan(threshold=float(threshold), settings=settings)
+        st.divider()
+        st.markdown("**Spaced-Repetition Review Queue**")
+        queue_items = build_review_queue(threshold=float(threshold), max_items=10, settings=settings)
+        if queue_items:
+            for q_item in queue_items:
+                badge = "DUE" if q_item.due_now else "UPCOMING"
+                st.markdown(
+                    f"{q_item.rank}. **[{badge}] {q_item.topic}** ? "
+                    f"Urgency `{q_item.urgency_score}` | Avg `{q_item.average_score}%` | "
+                    f"Last `{q_item.last_score}%` | Interval `{q_item.recommended_interval_days}d`"
+                )
+                st.caption(q_item.suggested_action)
+        else:
+            st.caption("No topics in review queue yet. Record a practice attempt to populate it.")
+
         if plan:
             st.markdown("**Weak Topics Identified**")
             for item in plan:
