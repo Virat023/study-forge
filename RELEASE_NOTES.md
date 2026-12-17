@@ -52,3 +52,15 @@ Local-first AI study and exam revision assistant built with Python 3.12, `uv`, O
 - **Session Rename & Bundle Export:** Added `rename_session()` and `format_session_bundle_md()` in `src/study_forge/sessions.py` along with `--rename`, `--session-id`, `--tags`, and `--bundle` options on `study-forge sessions`.
 - **PDF Study Exports:** Added `export_markdown_to_pdf()` using `pymupdf` in `src/study_forge/generator/pdf_export.py` and the `--pdf` option on `study-forge generate`.
 - **Test Suite:** `43` passing `pytest` tests across CLI, session persistence/bundling, PDF exports, evaluation, flashcards, ingestion, practice, and mastery tracking.
+---
+
+# StudyForge v1.7.0
+
+Local-first AI study and exam revision assistant built with Python 3.12, `uv`, Ollama, Pydantic, PyMuPDF, Streamlit, and `pytest`.
+
+## What's New in v1.7.0
+
+- **Spaced-Repetition Review Queue:** Added `ReviewQueueItem` and `build_review_queue()` in `src/study_forge/tracker.py` plus the `study-forge queue` CLI subcommand to rank topics by urgency, score deficits, and review intervals.
+- **In-Memory PDF Bytes & Export Helpers:** Added `export_markdown_to_pdf_bytes()` in `src/study_forge/generator/pdf_export.py` for stream-based PDF exports alongside file exports.
+- **Targeted Weak-Topic Drill (`--weak-topics` & `--threshold`):** Added `--weak-topics` and `--threshold` flags to `study-forge generate` so practice and flashcard generation can auto-target your lowest-scoring topics from mastery tracking.
+- **Test Suite:** `46` passing `pytest` tests across CLI workflows, session management, PyMuPDF PDF exports, evaluation, flashcards, ingestion, practice, and mastery tracking.
