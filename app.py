@@ -15,6 +15,7 @@ from study_forge.generator.flashcards import (
 from study_forge.generator.llm import LLMClientError, check_ollama_health, list_local_models
 from study_forge.generator.questions import generate_exam_questions
 from study_forge.generator.summaries import extract_formulas, generate_concept_summary
+from study_forge.practice import SELF_RATINGS, clamp_index, rating_to_score, step_index
 from study_forge.ingestion.document_loader import LoadedDocument, load_documents
 from study_forge.tracker import build_revision_plan, load_mastery, record_attempt
 
@@ -311,6 +312,10 @@ with tab_generate:
                     )
                     st.session_state["flashcard_csv"] = format_flashcards_csv(deck)
                     st.session_state["flashcard_anki"] = format_flashcards_anki(deck)
+                    st.session_state["practice_cards"] = [c.model_dump() for c in deck.cards]
+                    st.session_state["practice_topic"] = deck.topic
+                    st.session_state["practice_card_idx"] = 0
+                    st.session_state["practice_show_back"] = False
                     lines = [f"# Flashcards: {deck.topic}", ""]
                     for i, card in enumerate(deck.cards, start=1):
                         lines.append(f"### Card {i} ? *{card.source_ref}*")
@@ -328,6 +333,10 @@ with tab_generate:
                         temperature=temperature,
                         settings=settings,
                     )
+                    st.session_state["practice_questions"] = [q.model_dump() for q in qset.questions]
+                    st.session_state["practice_topic"] = qset.topic
+                    st.session_state["practice_q_idx"] = 0
+                    st.session_state.pop("practice_q_eval", None)
                     lines = [f"# Exam Questions: {qset.topic}", ""]
                     for i, q in enumerate(qset.questions, start=1):
                         lines.append(
@@ -390,6 +399,107 @@ with tab_generate:
                         file_name=f"{base_stem}_anki.txt",
                         mime="text/plain",
                     )
+
+    has_cards = bool(st.session_state.get("practice_cards"))
+    has_questions = bool(st.session_state.get("practice_questions"))
+    if has_cards or has_questions:
+        st.markdown('<div class="sf-section-title">4. Interactive Self-Check</div>', unsafe_allow_html=True)
+        with st.container(border=True):
+            p_topic = st.session_state.get("practice_topic") or topic or "General Revision"
+
+            if has_cards:
+                cards = st.session_state["practice_cards"]
+                c_idx = clamp_index(st.session_state.get("practice_card_idx", 0), len(cards))
+                st.session_state["practice_card_idx"] = c_idx
+                card = cards[c_idx]
+                st.markdown(f"**Flashcard {c_idx + 1} of {len(cards)}** ? *{card.get('source_ref', 'Source')}*")
+                st.markdown(f"Front:")
+
+                if st.button("Reveal Answer", key="practice_reveal_btn"):
+                    st.session_state["practice_show_back"] = not st.session_state.get("practice_show_back", False)
+
+                if st.session_state.get("practice_show_back"):
+                    st.info(f"Back:")
+
+                r_cols = st.columns(len(SELF_RATINGS))
+                for i, label in enumerate(SELF_RATINGS):
+                    with r_cols[i]:
+                        if st.button(f"{label} ({SELF_RATINGS[label]:g}%)", key=f"rate_{c_idx}_{label}"):
+                            score_val = rating_to_score(label)
+                            record_attempt(p_topic, score_val, settings=settings)
+                            st.success(f"Logged {score_val:g}% for **{p_topic}**.")
+
+                nav1, nav2 = st.columns(2)
+                with nav1:
+                    if st.button("Previous Card", key="prev_card_btn", disabled=c_idx <= 0):
+                        st.session_state["practice_card_idx"] = step_index(c_idx, -1, len(cards))
+                        st.session_state["practice_show_back"] = False
+                        st.rerun()
+                with nav2:
+                    if st.button("Next Card", key="next_card_btn", disabled=c_idx >= len(cards) - 1):
+                        st.session_state["practice_card_idx"] = step_index(c_idx, 1, len(cards))
+                        st.session_state["practice_show_back"] = False
+                        st.rerun()
+
+            if has_questions:
+                if has_cards:
+                    st.divider()
+                questions = st.session_state["practice_questions"]
+                q_idx = clamp_index(st.session_state.get("practice_q_idx", 0), len(questions))
+                st.session_state["practice_q_idx"] = q_idx
+                q_item = questions[q_idx]
+                st.markdown(
+                    f"**Question {q_idx + 1} of {len(questions)}** "
+                    f"({q_item.get('question_type', 'short').upper()} | {q_item.get('marks', 5)} Marks | *{q_item.get('source_ref', 'Source')}*)"
+                )
+                st.markdown(q_item["question"])
+
+                draft_ans = st.text_area(
+                    "Your Practice Answer",
+                    height=110,
+                    key=f"practice_q_ans_{q_idx}",
+                )
+                log_q_score = st.checkbox("Record score in mastery tracker", value=True, key=f"practice_q_rec_{q_idx}")
+
+                if st.button("Grade Answer", key=f"practice_q_grade_{q_idx}"):
+                    try:
+                        with st.spinner("Grading your practice answer..."):
+                            ev = evaluate_answer(
+                                question=q_item["question"],
+                                student_answer=draft_ans,
+                                topic=p_topic,
+                                max_marks=float(q_item.get("marks", 5.0)),
+                                model_answer=q_item.get("model_answer", ""),
+                                document=active_doc,
+                                model=model_name,
+                                temperature=temperature,
+                                settings=settings,
+                            )
+                        st.session_state["practice_q_eval"] = ev.model_dump()
+                        if log_q_score:
+                            record_attempt(ev.topic, ev.score_pct, settings=settings)
+                    except (LLMClientError, ValueError) as exc:
+                        st.error(f"Grading failed: {exc}")
+
+                if "practice_q_eval" in st.session_state:
+                    ev_q = st.session_state["practice_q_eval"]
+                    st.success(
+                        f"**{ev_q['verdict']}** ? {ev_q['awarded_marks']:g}/{ev_q['max_marks']:g} ({ev_q['score_pct']}%)"
+                    )
+                    if ev_q.get("improved_answer"):
+                        st.markdown(f"**Suggested Model Answer:** {ev_q['improved_answer']}")
+
+                q_nav1, q_nav2 = st.columns(2)
+                with q_nav1:
+                    if st.button("Previous Question", key="prev_q_btn", disabled=q_idx <= 0):
+                        st.session_state["practice_q_idx"] = step_index(q_idx, -1, len(questions))
+                        st.session_state.pop("practice_q_eval", None)
+                        st.rerun()
+                with q_nav2:
+                    if st.button("Next Question", key="next_q_btn", disabled=q_idx >= len(questions) - 1):
+                        st.session_state["practice_q_idx"] = step_index(q_idx, 1, len(questions))
+                        st.session_state.pop("practice_q_eval", None)
+                        st.rerun()
 
 with tab_evaluate:
     st.markdown('<div class="sf-section-title">Answer Evaluation</div>', unsafe_allow_html=True)
