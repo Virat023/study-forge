@@ -97,3 +97,62 @@ def filter_sessions(
                 continue
         results.append(s)
     return results
+
+def rename_session(
+    session_id: str,
+    new_topic: str,
+    *,
+    new_tags: list[str] | None = None,
+    settings: Settings | None = None,
+) -> StudySession:
+    clean_topic = new_topic.strip()
+    if not clean_topic:
+        raise ValueError("Topic must not be empty.")
+    sess = load_session(session_id, settings=settings)
+    updated_tags = (
+        [t.strip() for t in new_tags if str(t).strip()]
+        if new_tags is not None
+        else list(sess.tags)
+    )
+    updated = sess.model_copy(update={"topic": clean_topic, "tags": updated_tags})
+    save_session(updated, settings=settings)
+    return updated
+
+
+def format_session_bundle_md(session: StudySession) -> str:
+    lines = [
+        f"# Study Session Bundle: {session.topic}",
+        "",
+        f"- **Session ID:** `{session.session_id}`",
+        f"- **Kind:** {session.kind}",
+        f"- **Created At:** {session.created_at}",
+    ]
+    if session.tags:
+        lines.append(f"- **Tags:** {', '.join(session.tags)}")
+    if session.sources:
+        lines.append(f"- **Sources:** {', '.join(session.sources)}")
+    lines.append("")
+
+    if session.markdown_output.strip():
+        lines.extend(["## Study Notes / Output", "", session.markdown_output.strip(), ""])
+
+    if session.cards:
+        lines.extend(["## Flashcards", ""])
+        for idx, card in enumerate(session.cards, start=1):
+            front = card.get("front", "")
+            back = card.get("back", "")
+            lines.append(f"{idx}. **Q:** {front} ? **A:** {back}")
+        lines.append("")
+
+    if session.questions:
+        lines.extend(["## Practice Questions", ""])
+        for idx, q in enumerate(session.questions, start=1):
+            qtext = q.get("question", "")
+            ans = q.get("model_answer", "")
+            lines.append(f"{idx}. {qtext}")
+            if ans:
+                lines.append(f"   - *Model Answer:* {ans}")
+        lines.append("")
+
+    return "
+".join(lines).strip()

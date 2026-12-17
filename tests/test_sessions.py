@@ -2,6 +2,8 @@
 
 from study_forge.config import Settings
 from study_forge.sessions import (
+    format_session_bundle_md,
+    rename_session,
     filter_sessions,
     StudySession,
     build_session_id,
@@ -54,3 +56,23 @@ def test_filter_sessions():
     assert filter_sessions([s1, s2], query="deadlock")[0].session_id == "a"
     assert len(filter_sessions([s1, s2], kind="questions")) == 1
     assert filter_sessions([s1, s2], kind="questions")[0].session_id == "b"
+
+
+def test_rename_and_bundle_session(tmp_path):
+    from study_forge.config import Settings
+    cfg = Settings(data_dir=tmp_path)
+    s = StudySession(
+        session_id="net_tcp_1",
+        topic="TCP Congestion",
+        kind="study_pack",
+        tags=["old"],
+        markdown_output="AIMD overview",
+        cards=[{"front": "AIMD?", "back": "Additive Increase Multiplicative Decrease"}],
+    )
+    save_session(s, settings=cfg)
+    renamed = rename_session("net_tcp_1", "TCP Congestion Control", new_tags=["networks", "exam"], settings=cfg)
+    assert renamed.topic == "TCP Congestion Control"
+    assert renamed.tags == ["networks", "exam"]
+    bundle = format_session_bundle_md(renamed)
+    assert "TCP Congestion Control" in bundle
+    assert "AIMD?" in bundle
