@@ -40,3 +40,15 @@ Local-first AI study and exam revision assistant built with Python 3.12, `uv`, O
 - **Session Tags & Filtering:** Added `tags` to `StudySession` and `filter_sessions()` in `src/study_forge/sessions.py`, with tag input and search/kind filtering in the Streamlit sidebar.
 - **CLI Session Management & Exports:** Added the `sessions` subcommand (`--list`, `--show`, `--delete`, `--query`, `--kind`) and `--formula-sheet`, `--question-paper`, and `--answer-key` flags on `generate` in `src/study_forge/cli.py`.
 - **Test Suite:** `38` passing `pytest` tests covering CLI session/export workflows, session persistence/filtering, evaluation, flashcards, ingestion, practice, and mastery tracking.
+---
+
+# StudyForge v1.6.0
+
+Local-first AI study and exam revision assistant built with Python 3.12, `uv`, Ollama, Pydantic, PyMuPDF, Streamlit, and `pytest`.
+
+## What's New in v1.6.0
+
+- **Mastery Analytics:** Added `MasterySummary` and `summarize_mastery()` in `src/study_forge/tracker.py`, plus summary metrics and a topic score bar chart in the Streamlit UI.
+- **Session Rename & Bundle Export:** Added `rename_session()` and `format_session_bundle_md()` in `src/study_forge/sessions.py` along with `--rename`, `--session-id`, `--tags`, and `--bundle` options on `study-forge sessions`.
+- **PDF Study Exports:** Added `export_markdown_to_pdf()` using `pymupdf` in `src/study_forge/generator/pdf_export.py` and the `--pdf` option on `study-forge generate`.
+- **Test Suite:** `43` passing `pytest` tests across CLI, session persistence/bundling, PDF exports, evaluation, flashcards, ingestion, practice, and mastery tracking.
