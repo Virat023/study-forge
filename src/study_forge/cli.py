@@ -32,7 +32,7 @@ from study_forge.sessions import (
     rename_session,
 )
 from study_forge.ingestion.document_loader import load_documents
-from study_forge.tracker import build_review_queue, build_revision_plan, load_mastery, record_attempt
+from study_forge.tracker import build_review_queue, build_revision_plan, get_weak_topics, load_mastery, record_attempt
 
 
 def _write_or_print(text: str, output: Path | None, label: str) -> None:
@@ -110,6 +110,8 @@ def build_parser() -> argparse.ArgumentParser:
     gen_parser.add_argument("--question-paper", type=Path, default=None, help="Write blind question paper (no model answers) to Markdown file")
     gen_parser.add_argument("--answer-key", type=Path, default=None, help="Write answer key with model answers to Markdown file")
     gen_parser.add_argument("--pdf", type=Path, default=None, help="Render generated study output to a PDF file")
+    gen_parser.add_argument("--weak-topics", action="store_true", help="Auto-target weakest topics from mastery tracker")
+    gen_parser.add_argument("--threshold", type=float, default=75.0, help="Mastery threshold used with --weak-topics")
 
     eval_parser = subparsers.add_parser("evaluate", help="Evaluate a practice answer and optionally log score")
     eval_parser.add_argument("--topic", required=True, help="Topic name")
@@ -199,16 +201,24 @@ def main(argv: list[str] | None = None) -> int:
         try:
             sources = [args.file_path, *args.extra_files]
             doc = load_documents(sources, pages=args.pages, syllabus_topics=args.syllabus)
+            if args.weak_topics:
+                weak = get_weak_topics(threshold=args.threshold, settings=settings)
+                if weak:
+                    target_topic = ", ".join(r.topic for r in weak[:3])
+                else:
+                    target_topic = args.topic
+            else:
+                target_topic = args.topic
             if args.kind == "summary":
-                rendered = generate_concept_summary(doc, topic=args.topic, model=args.model, settings=settings)
+                rendered = generate_concept_summary(doc, topic=target_topic, model=args.model, settings=settings)
             elif args.kind == "formulas":
-                rendered = extract_formulas(doc, topic=args.topic, model=args.model, settings=settings)
+                rendered = extract_formulas(doc, topic=target_topic, model=args.model, settings=settings)
                 if args.formula_sheet is not None:
-                    _write_or_print(format_formula_sheet_md(args.topic, rendered), args.formula_sheet, "formula sheet")
+                    _write_or_print(format_formula_sheet_md(target_topic, rendered), args.formula_sheet, "formula sheet")
             elif args.kind == "flashcards":
                 deck = generate_flashcards(
                     doc,
-                    topic=args.topic,
+                    topic=target_topic,
                     count=args.count,
                     model=args.model,
                     settings=settings,
@@ -228,7 +238,7 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 qset = generate_exam_questions(
                     doc,
-                    topic=args.topic,
+                    topic=target_topic,
                     short_count=args.short_count,
                     long_count=args.long_count,
                     model=args.model,
@@ -270,7 +280,7 @@ def main(argv: list[str] | None = None) -> int:
             ev = evaluate_answer(
                 question=args.question,
                 student_answer=args.answer,
-                topic=args.topic,
+                topic=target_topic,
                 max_marks=args.max_marks,
                 model_answer=args.model_answer,
                 document=source_doc,
