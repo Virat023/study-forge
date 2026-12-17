@@ -18,14 +18,19 @@ def build_client(settings: Settings | None = None) -> ollama.Client:
     return ollama.Client(host=cfg.ollama_host)
 
 
+def list_local_models(settings: Settings | None = None) -> list[str]:
+    cfg = settings or get_settings()
+    client = build_client(cfg)
+    response = client.list()
+    models = getattr(response, "models", None) or []
+    names = [getattr(m, "model", "") or getattr(m, "name", "") for m in models]
+    return sorted({n.strip() for n in names if n and n.strip()})
+
+
 def check_ollama_health(settings: Settings | None = None) -> tuple[bool, str]:
     cfg = settings or get_settings()
     try:
-        client = build_client(cfg)
-        response = client.list()
-        models = getattr(response, "models", None) or []
-        names = [getattr(m, "model", "") or getattr(m, "name", "") for m in models]
-        names = [n for n in names if n]
+        names = list_local_models(cfg)
         if names:
             return True, f"Connected to Ollama at {cfg.ollama_host} ({len(names)} model(s) available)"
         return True, f"Connected to Ollama at {cfg.ollama_host} (no local models listed yet)"

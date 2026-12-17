@@ -12,7 +12,7 @@ from study_forge.generator.flashcards import (
     format_flashcards_csv,
     generate_flashcards,
 )
-from study_forge.generator.llm import LLMClientError, check_ollama_health
+from study_forge.generator.llm import LLMClientError, check_ollama_health, list_local_models
 from study_forge.generator.questions import generate_exam_questions
 from study_forge.generator.summaries import extract_formulas, generate_concept_summary
 from study_forge.ingestion.document_loader import LoadedDocument, load_documents
@@ -122,7 +122,30 @@ def _load_scoped_uploads(
 
 with st.sidebar:
     st.header("Configuration")
-    model_name = st.text_input("Ollama Model", value=settings.model_name)
+    available_models: list[str] = []
+    try:
+        available_models = list_local_models(settings)
+    except Exception:
+        available_models = []
+
+    if available_models:
+        default_idx = (
+            available_models.index(settings.model_name)
+            if settings.model_name in available_models
+            else 0
+        )
+        model_name = st.selectbox(
+            "Ollama Model",
+            options=available_models,
+            index=default_idx,
+            help="Models detected from your local Ollama server.",
+        )
+    else:
+        model_name = st.text_input(
+            "Ollama Model",
+            value=settings.model_name,
+            help="Enter an Ollama model name (no local models detected yet).",
+        )
     temperature = st.slider(
         "Temperature",
         min_value=0.0,
