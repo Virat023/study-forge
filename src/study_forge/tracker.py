@@ -270,3 +270,36 @@ def build_review_queue(
     for idx, (_, item) in enumerate(scored[:max_items], start=1):
         items.append(item.model_copy(update={"rank": idx}))
     return items
+
+def export_mastery_csv(
+    *,
+    mastery_path: Path | None = None,
+    settings: Settings | None = None,
+) -> str:
+    """Export topic mastery records as a CSV string sorted weakest-first."""
+    import csv
+    import io
+
+    records = sorted(
+        load_mastery(mastery_path=mastery_path, settings=settings).values(),
+        key=lambda r: (r.average_score, r.best_score, r.topic.lower()),
+    )
+    buf = io.StringIO()
+    writer = csv.writer(buf, lineterminator="\n")
+    writer.writerow(["topic", "attempts", "average_score", "best_score", "last_score", "updated_at"])
+    for rec in records:
+        writer.writerow([rec.topic, rec.attempts, rec.average_score, rec.best_score, rec.last_score, rec.updated_at])
+    return buf.getvalue()
+
+
+def export_mastery_json(
+    *,
+    mastery_path: Path | None = None,
+    settings: Settings | None = None,
+) -> str:
+    """Export topic mastery records as a formatted JSON string sorted weakest-first."""
+    records = sorted(
+        load_mastery(mastery_path=mastery_path, settings=settings).values(),
+        key=lambda r: (r.average_score, r.best_score, r.topic.lower()),
+    )
+    return json.dumps([rec.model_dump() for rec in records], indent=2)

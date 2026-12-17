@@ -35,6 +35,7 @@ from study_forge.sessions import (
 )
 from study_forge.ingestion.document_loader import LoadedDocument, load_documents
 from study_forge.tracker import (
+    export_mastery_csv,
     build_review_queue,
     build_revision_plan,
     get_weak_topics,
@@ -843,6 +844,13 @@ with tab_mastery:
         )
         plan = build_revision_plan(threshold=float(threshold), settings=settings)
         st.divider()
+        st.download_button(
+            "Download Mastery (.csv)",
+            data=export_mastery_csv(settings=settings),
+            file_name="study_forge_mastery.csv",
+            mime="text/csv",
+            key="download_mastery_csv_btn",
+        )
         st.markdown("**Spaced-Repetition Review Queue**")
         queue_items = build_review_queue(threshold=float(threshold), max_items=10, settings=settings)
         if queue_items:
