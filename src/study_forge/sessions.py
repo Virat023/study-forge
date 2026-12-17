@@ -82,12 +82,16 @@ def filter_sessions(
     sessions: list[StudySession],
     query: str = "",
     kind: str = "all",
+    tag: str = "",
 ) -> list[StudySession]:
     q = query.strip().lower()
     k = kind.strip().lower()
+    t = tag.strip().lower()
     results: list[StudySession] = []
     for s in sessions:
         if k and k != "all" and s.kind.strip().lower() != k:
+            continue
+        if t and not any(existing.strip().lower() == t for existing in s.tags):
             continue
         if q:
             haystack = " ".join(
@@ -155,3 +159,28 @@ def format_session_bundle_md(session: StudySession) -> str:
         lines.append("")
 
     return "\n".join(lines).strip()
+
+def export_all_sessions(
+    output_dir: Path,
+    *,
+    query: str = "",
+    kind: str = "all",
+    tag: str = "",
+    settings: Settings | None = None,
+) -> list[Path]:
+    """Export matching saved sessions as Markdown bundles into output_dir."""
+    matches = filter_sessions(
+        list_sessions(settings=settings),
+        query=query,
+        kind=kind,
+        tag=tag,
+    )
+    if not matches:
+        return []
+    output_dir.mkdir(parents=True, exist_ok=True)
+    written: list[Path] = []
+    for session in matches:
+        target = output_dir / f"{session.session_id}_bundle.md"
+        target.write_text(format_session_bundle_md(session), encoding="utf-8")
+        written.append(target)
+    return written
