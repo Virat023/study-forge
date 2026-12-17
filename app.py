@@ -34,7 +34,7 @@ from study_forge.sessions import (
     save_session,
 )
 from study_forge.ingestion.document_loader import LoadedDocument, load_documents
-from study_forge.tracker import build_revision_plan, load_mastery, record_attempt
+from study_forge.tracker import build_revision_plan, load_mastery, record_attempt, summarize_mastery
 
 
 st.set_page_config(

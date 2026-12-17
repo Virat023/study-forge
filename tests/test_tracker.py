@@ -51,3 +51,16 @@ def test_build_revision_plan_prioritizes_and_recommends(tmp_path: Path):
     assert [item.priority for item in plan] == [1, 2]
     assert "Re-read source notes" in plan[0].suggested_action
     assert "Recent dip" in plan[1].suggested_action
+
+
+def test_summarize_mastery(tmp_path):
+    mfile = tmp_path / "mastery.json"
+    assert summarize_mastery(mastery_path=mfile).topic_count == 0
+    record_attempt("OS Scheduling", 60.0, mastery_path=mfile)
+    record_attempt("DBMS Indexing", 90.0, mastery_path=mfile)
+    summary = summarize_mastery(mastery_path=mfile)
+    assert summary.topic_count == 2
+    assert summary.total_attempts == 2
+    assert summary.weakest_topic == "OS Scheduling"
+    assert summary.strongest_topic == "DBMS Indexing"
+    assert summary.overall_average == 75.0
