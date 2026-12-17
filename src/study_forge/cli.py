@@ -12,6 +12,7 @@ from study_forge.generator.flashcards import (
     generate_flashcards,
 )
 from study_forge.generator.llm import LLMClientError, check_ollama_health, generate_text
+from study_forge.generator.pdf_export import export_markdown_to_pdf
 from study_forge.generator.questions import (
     format_answer_key_md,
     format_question_paper_md,
@@ -108,6 +109,7 @@ def build_parser() -> argparse.ArgumentParser:
     gen_parser.add_argument("--formula-sheet", type=Path, default=None, help="Write formatted formula sheet to Markdown file")
     gen_parser.add_argument("--question-paper", type=Path, default=None, help="Write blind question paper (no model answers) to Markdown file")
     gen_parser.add_argument("--answer-key", type=Path, default=None, help="Write answer key with model answers to Markdown file")
+    gen_parser.add_argument("--pdf", type=Path, default=None, help="Render generated study output to a PDF file")
 
     eval_parser = subparsers.add_parser("evaluate", help="Evaluate a practice answer and optionally log score")
     eval_parser.add_argument("--topic", required=True, help="Topic name")
@@ -245,6 +247,13 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Error: {exc}", file=sys.stderr)
             return 1
 
+        if args.pdf is not None:
+            try:
+                saved_pdf = export_markdown_to_pdf(rendered, args.pdf)
+            except ValueError as exc:
+                print(f"Error: {exc}", file=sys.stderr)
+                return 1
+            print(f"Saved {args.kind} PDF to {saved_pdf}")
         _write_or_print(rendered, args.output, args.kind)
         return 0
 
