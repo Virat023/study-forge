@@ -26,6 +26,7 @@ from study_forge.generator.summaries import (
 from study_forge.sessions import (
     delete_session,
     filter_sessions,
+    export_all_sessions,
     format_session_bundle_md,
     list_sessions,
     load_session,
@@ -147,6 +148,8 @@ def build_parser() -> argparse.ArgumentParser:
     sessions_parser.add_argument("--session-id", default=None, help="Target session_id for --rename or --bundle")
     sessions_parser.add_argument("--tags", default=None, help="Comma-separated tags when renaming a session")
     sessions_parser.add_argument("--bundle", type=Path, default=None, help="Export full session bundle Markdown to file")
+    sessions_parser.add_argument("--tag", default="", help="Filter sessions by exact tag (case-insensitive)")
+    sessions_parser.add_argument("--export-all", type=Path, default=None, help="Batch-export matching sessions as Markdown bundles into directory")
 
     return parser
 
@@ -408,7 +411,25 @@ def main(argv: list[str] | None = None) -> int:
                 print("")
                 print(sess.markdown_output)
             return 0
-        matches = filter_sessions(list_sessions(settings=settings), query=args.query, kind=args.kind)
+        if args.export_all is not None:
+            exported = export_all_sessions(
+                args.export_all,
+                query=args.query,
+                kind=args.kind,
+                tag=args.tag,
+                settings=settings,
+            )
+            if not exported:
+                print("No matching saved sessions to export.")
+                return 0
+            print(f"Exported {len(exported)} session bundle(s) to {args.export_all}")
+            return 0
+        matches = filter_sessions(
+            list_sessions(settings=settings),
+            query=args.query,
+            kind=args.kind,
+            tag=args.tag,
+        )
         if not matches:
             print("No matching saved sessions found.")
             return 0
