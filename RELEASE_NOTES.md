@@ -89,3 +89,15 @@ Local-first AI study and exam revision assistant built with Python 3.12, `uv`, O
 - **Live Mock Exam Countdown (`feat/live-mock-exam-countdown`):** Added `ExamTimerSnapshot` and `compute_exam_timer()` in `practice.py`, unit tests in `tests/test_practice.py`, and **Start / Pause / Reset Timer** controls with live countdown and overtime tracking in the Streamlit Evaluation tab.
 - **Portable Session ZIP Backup & Restore (`feat/session-import-and-zip-backup`):** Added `export_sessions_zip()` and `import_sessions_zip()` in `sessions.py`, `--export-zip`, `--import-zip`, and `--overwrite` CLI options in `cli.py`, and round-trip backup/restore tests in `tests/test_cli_sessions_exports.py`.
 - **Test Suite:** `51` passing `pytest` tests across CLI workflows, session exports and ZIP backups, weak-topic targeting, answer evaluation, flashcard exports, document ingestion, PyMuPDF PDF exports, practice rollups and timer logic, and mastery tracking.
+---
+
+# StudyForge v1.10.0
+
+Local-first AI study and exam revision assistant built with Python 3.12, `uv`, Ollama, Pydantic, PyMuPDF, Streamlit, and `pytest`.
+
+## What's New in v1.10.0
+
+- **Mastery Analytics Chart (`feat/mastery-analytics-chart`):** Added `build_mastery_chart_rows()` in `tracker.py`, unit tests in `tests/test_tracker.py`, and a weakest-first Streamlit bar chart (`st.bar_chart`) with status breakdown table in the Mastery tab.
+- **Flashcard Study Mode UI (`feat/flashcard-study-mode-ui`):** Added `FlashcardDeckState` and `advance_flashcard_deck()` in `practice.py`, unit tests in `tests/test_practice.py`, and an interactive flip-card deck with **Reveal Answer**, **Again / Good / Easy**, and **Reset Deck** controls in `app.py`.
+- **Multi-Session Merging (`feat/merge-study-sessions`):** Added `merge_sessions()` in `sessions.py` with tag deduplication and combined Markdown sections, `study-forge sessions --merge <ids> --title <name>` in `cli.py`, and round-trip tests in `tests/test_sessions.py`.
+- **Test Suite & CI:** `53` passing `pytest` tests plus `py_compile app.py` verification in GitHub Actions CI.
