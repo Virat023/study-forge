@@ -335,3 +335,46 @@ def build_mastery_chart_rows(
         )
     rows.sort(key=lambda r: (float(r["average_score"]), str(r["topic"]).lower()))
     return rows
+
+def compute_study_streak(
+    mastery: dict[str, dict] | None = None,
+    *,
+    today: str | None = None,
+    settings: Settings | None = None,
+) -> dict[str, int]:
+    """Compute current consecutive study-day streak and attempts recorded today."""
+    from datetime import date, timedelta
+
+    data = mastery if mastery is not None else load_mastery(settings=settings)
+    ref_date = date.fromisoformat(today) if today else date.today()
+    study_days: set[date] = set()
+    attempts_today = 0
+
+    for stats in data.values():
+        last_seen = stats.get("last_reviewed") or stats.get("updated_at") or ""
+        if isinstance(last_seen, str) and len(last_seen) >= 10:
+            try:
+                d = date.fromisoformat(last_seen[:10])
+                study_days.add(d)
+                if d == ref_date:
+                    attempts_today += 1
+            except ValueError:
+                pass
+        for entry in stats.get("history", []) or []:
+            ts = entry.get("timestamp", "") if isinstance(entry, dict) else ""
+            if isinstance(ts, str) and len(ts) >= 10:
+                try:
+                    d = date.fromisoformat(ts[:10])
+                    study_days.add(d)
+                    if d == ref_date:
+                        attempts_today += 1
+                except ValueError:
+                    pass
+
+    streak = 0
+    cursor = ref_date
+    while cursor in study_days:
+        streak += 1
+        cursor -= timedelta(days=1)
+
+    return {"current_streak": streak, "attempts_today": attempts_today}

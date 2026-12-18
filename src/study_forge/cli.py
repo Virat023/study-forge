@@ -24,6 +24,7 @@ from study_forge.generator.summaries import (
     generate_concept_summary,
 )
 from study_forge.sessions import (
+    merge_sessions,
     delete_session,
     filter_sessions,
     export_all_sessions,
@@ -162,6 +163,8 @@ def build_parser() -> argparse.ArgumentParser:
     sessions_parser.add_argument("--export-zip", type=Path, default=None, help="Export matching sessions to a ZIP backup archive")
     sessions_parser.add_argument("--import-zip", type=Path, default=None, help="Import saved sessions from a ZIP backup archive")
     sessions_parser.add_argument("--overwrite", action="store_true", help="Overwrite existing sessions when importing from ZIP")
+    sessions_parser.add_argument("--merge", default="", help="Comma-separated session IDs to merge")
+    sessions_parser.add_argument("--title", default="", help="Title for the merged session")
 
     return parser
 
@@ -455,6 +458,15 @@ def main(argv: list[str] | None = None) -> int:
                 print("No matching saved sessions to archive.")
                 return 0
             print(f"Exported {len(zip_ids)} session(s) to {args.export_zip}")
+            return 0
+        if getattr(args, "merge", ""):
+            ids = [x.strip() for x in args.merge.split(",") if x.strip()]
+            try:
+                merged = merge_sessions(ids, title=args.title or "Merged Study Session", settings=settings)
+            except (FileNotFoundError, ValueError) as exc:
+                print(f"Error: {exc}", file=sys.stderr)
+                return 1
+            print(f"Merged {len(ids)} sessions into '{merged.session_id}' ({merged.topic})")
             return 0
         if getattr(args, "import_zip", None) is not None:
             try:
