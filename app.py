@@ -23,7 +23,7 @@ from study_forge.generator.summaries import (
     format_formula_sheet_md,
     generate_concept_summary,
 )
-from study_forge.practice import advance_flashcard_deck, compute_exam_timer, summarize_exam_scores, SELF_RATINGS, clamp_index, rating_to_score, step_index
+from study_forge.practice import compute_deck_score, advance_flashcard_deck, compute_exam_timer, summarize_exam_scores, SELF_RATINGS, clamp_index, rating_to_score, step_index
 from study_forge.sessions import (
     StudySession,
     build_session_id,
@@ -1002,3 +1002,8 @@ if _cards:
             )
             st.rerun()
     st.caption(f"Again: {_d_again} | Good: {_d_good} | Easy: {_d_easy}")
+    _deck_score = compute_deck_score(again_count=_d_again, good_count=_d_good, easy_count=_d_easy)
+    _deck_topic = st.text_input("Deck Topic for Mastery Sync", value="General", key="fc_mastery_topic")
+    if st.button("Log Deck Score to Mastery", key="fc_log_mastery_btn"):
+        record_attempt(topic=_deck_topic.strip() or "General", score=_deck_score, settings=settings)
+        st.success(f"Logged {_deck_score}% for {_deck_topic.strip() or 'General'}")

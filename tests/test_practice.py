@@ -83,3 +83,11 @@ def test_advance_flashcard_deck():
         action="reset",
     )
     assert (s3.index, s3.again_count, s3.good_count, s3.easy_count, s3.revealed) == (0, 0, 0, 0, False)
+
+def test_compute_deck_score():
+    from study_forge.practice import compute_deck_score
+
+    assert compute_deck_score() == 0.0
+    assert compute_deck_score(again_count=4) == 25.0
+    assert compute_deck_score(easy_count=3) == 100.0
+    assert compute_deck_score(again_count=1, good_count=2, easy_count=1) == 68.8
