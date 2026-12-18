@@ -77,3 +77,15 @@ Local-first AI study and exam revision assistant built with Python 3.12, `uv`, O
 - **Batch Session Export & Tag Filtering:** Added `--tag` filtering and `--export-all <dir>` batch Markdown bundle export in `sessions.py` and the `study-forge sessions` CLI command.
 - **Mock Exam Score Rollup & Mastery Logging:** Added `ExamRollup` and `summarize_exam_scores()` in `practice.py` along with elapsed-time tracking, score rollups, and one-click mastery logging in the Streamlit evaluation tab.
 - **Test Suite:** `48` passing `pytest` tests across CLI workflows, session management, PyMuPDF PDF exports, evaluation, flashcards, ingestion, practice rollups, and mastery tracking.
+---
+
+# StudyForge v1.9.0
+
+Local-first AI study and exam revision assistant built with Python 3.12, `uv`, Ollama, Pydantic, PyMuPDF, Streamlit, and `pytest`.
+
+## What's New in v1.9.0
+
+- **Mastery CSV & JSON Export (`feat/mastery-export-and-history`):** Added `export_mastery_csv()` and `export_mastery_json()` in `tracker.py`, `study-forge mastery --export <path>` in `cli.py`, unit tests in `tests/test_tracker.py`, and a **Download Mastery (.csv)** button in the Streamlit Mastery tab.
+- **Live Mock Exam Countdown (`feat/live-mock-exam-countdown`):** Added `ExamTimerSnapshot` and `compute_exam_timer()` in `practice.py`, unit tests in `tests/test_practice.py`, and **Start / Pause / Reset Timer** controls with live countdown and overtime tracking in the Streamlit Evaluation tab.
+- **Portable Session ZIP Backup & Restore (`feat/session-import-and-zip-backup`):** Added `export_sessions_zip()` and `import_sessions_zip()` in `sessions.py`, `--export-zip`, `--import-zip`, and `--overwrite` CLI options in `cli.py`, and round-trip backup/restore tests in `tests/test_cli_sessions_exports.py`.
+- **Test Suite:** `51` passing `pytest` tests across CLI workflows, session exports and ZIP backups, weak-topic targeting, answer evaluation, flashcard exports, document ingestion, PyMuPDF PDF exports, practice rollups and timer logic, and mastery tracking.
