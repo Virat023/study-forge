@@ -282,3 +282,11 @@ def merge_sessions(
     )
     save_session(merged, settings=cfg)
     return merged
+
+def format_merged_session_filename(title: str) -> str:
+    """Return a safe Markdown filename for a merged study session."""
+    cleaned = ''.join(ch.lower() if ch.isalnum() else '-' for ch in (title or '').strip())
+    while '--' in cleaned:
+        cleaned = cleaned.replace('--', '-')
+    slug = cleaned.strip('-') or 'merged-session'
+    return f"{slug}.md"

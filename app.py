@@ -25,6 +25,8 @@ from study_forge.generator.summaries import (
 )
 from study_forge.practice import compute_deck_score, advance_flashcard_deck, compute_exam_timer, summarize_exam_scores, SELF_RATINGS, clamp_index, rating_to_score, step_index
 from study_forge.sessions import (
+    format_merged_session_filename,
+    merge_sessions,
     StudySession,
     build_session_id,
     delete_session,
@@ -1016,3 +1018,23 @@ if _cards:
     if st.button("Log Deck Score to Mastery", key="fc_log_mastery_btn"):
         record_attempt(topic=_deck_topic.strip() or "General", score=_deck_score, settings=settings)
         st.success(f"Logged {_deck_score}% for {_deck_topic.strip() or 'General'}")
+
+st.divider()
+st.subheader("Merge Selected Sessions")
+_saved_sessions = list_sessions(settings=settings) if "list_sessions" in globals() else []
+_session_ids = [s.session_id for s in _saved_sessions]
+_selected_ids = st.multiselect("Select 2+ sessions to merge", options=_session_ids, key="merge_session_ids")
+_merge_title = st.text_input("Merged Pack Title", value="Combined Revision Pack", key="merge_session_title")
+if st.button("Merge Selected Sessions", key="merge_sessions_btn"):
+    if len(_selected_ids) < 2:
+        st.warning("Select at least two saved sessions to merge.")
+    else:
+        _merged = merge_sessions(_selected_ids, title=_merge_title, settings=settings)
+        st.success(f"Merged {len(_selected_ids)} sessions into `{_merged.session_id}`")
+        st.download_button(
+            "Download Merged Markdown",
+            data=_merged.markdown_output,
+            file_name=format_merged_session_filename(_merged.topic),
+            mime="text/markdown",
+            key="download_merged_md_btn",
+        )

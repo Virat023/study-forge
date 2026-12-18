@@ -1,4 +1,4 @@
-﻿import pytest
+import pytest
 
 from study_forge.config import Settings
 from study_forge.sessions import (
@@ -76,3 +76,9 @@ def test_rename_and_bundle_session(tmp_path):
     bundle = format_session_bundle_md(renamed)
     assert "TCP Congestion Control" in bundle
     assert "AIMD?" in bundle
+
+def test_format_merged_session_filename():
+    from study_forge.sessions import format_merged_session_filename
+
+    assert format_merged_session_filename("OS Midterm Pack!") == "os-midterm-pack.md"
+    assert format_merged_session_filename("   ") == "merged-session.md"
