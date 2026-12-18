@@ -378,3 +378,21 @@ def compute_study_streak(
         cursor -= timedelta(days=1)
 
     return {"current_streak": streak, "attempts_today": attempts_today}
+
+def compute_daily_goal_progress(
+    attempts_today: int,
+    *,
+    target: int = 5,
+) -> dict[str, object]:
+    """Compute daily study-goal completion ratio, remaining count, and goal_met flag."""
+    safe_attempts = max(0, int(attempts_today))
+    safe_target = max(1, int(target))
+    ratio = min(1.0, safe_attempts / safe_target)
+    remaining = max(0, safe_target - safe_attempts)
+    return {
+        "attempts_today": safe_attempts,
+        "target": safe_target,
+        "ratio": round(ratio, 3),
+        "remaining": remaining,
+        "goal_met": safe_attempts >= safe_target,
+    }

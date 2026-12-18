@@ -131,3 +131,11 @@ def test_compute_study_streak():
         "DBMS": {"last_reviewed": "2026-12-15T08:00:00"},
     }
     assert compute_study_streak(sample, today="2026-12-18") == {"current_streak": 2, "attempts_today": 1}
+
+def test_compute_daily_goal_progress():
+    from study_forge.tracker import compute_daily_goal_progress
+
+    assert compute_daily_goal_progress(0, target=5) == {"attempts_today": 0, "target": 5, "ratio": 0.0, "remaining": 5, "goal_met": False}
+    assert compute_daily_goal_progress(2, target=5) == {"attempts_today": 2, "target": 5, "ratio": 0.4, "remaining": 3, "goal_met": False}
+    assert compute_daily_goal_progress(5, target=5) == {"attempts_today": 5, "target": 5, "ratio": 1.0, "remaining": 0, "goal_met": True}
+    assert compute_daily_goal_progress(8, target=5) == {"attempts_today": 8, "target": 5, "ratio": 1.0, "remaining": 0, "goal_met": True}
