@@ -153,3 +153,19 @@ def advance_flashcard_deck(
         good_count=good,
         easy_count=easy,
     )
+
+def compute_deck_score(
+    *,
+    again_count: int = 0,
+    good_count: int = 0,
+    easy_count: int = 0,
+) -> float:
+    """Convert flashcard ratings into a 0-100 mastery score."""
+    again = max(0, int(again_count))
+    good = max(0, int(good_count))
+    easy = max(0, int(easy_count))
+    total = again + good + easy
+    if total == 0:
+        return 0.0
+    weighted = (again * 25.0) + (good * 75.0) + (easy * 100.0)
+    return round(weighted / total, 1)
