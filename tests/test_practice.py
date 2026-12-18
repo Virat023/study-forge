@@ -50,3 +50,36 @@ def test_compute_exam_timer():
     assert running.remaining_seconds == -15
     assert running.elapsed_minutes == 1
     assert running.is_overtime is True
+
+def test_advance_flashcard_deck():
+    from study_forge.practice import advance_flashcard_deck
+
+    s0 = advance_flashcard_deck(total=2, action="reveal")
+    assert s0.revealed is True
+    assert s0.index == 0
+
+    s1 = advance_flashcard_deck(total=2, index=s0.index, revealed=s0.revealed, action="good")
+    assert s1.good_count == 1
+    assert s1.index == 1
+    assert s1.revealed is False
+
+    s2 = advance_flashcard_deck(
+        total=2,
+        index=s1.index,
+        again_count=s1.again_count,
+        good_count=s1.good_count,
+        easy_count=s1.easy_count,
+        action="easy",
+    )
+    assert s2.easy_count == 1
+    assert s2.index == 0
+
+    s3 = advance_flashcard_deck(
+        total=2,
+        index=s2.index,
+        again_count=s2.again_count,
+        good_count=s2.good_count,
+        easy_count=s2.easy_count,
+        action="reset",
+    )
+    assert (s3.index, s3.again_count, s3.good_count, s3.easy_count, s3.revealed) == (0, 0, 0, 0, False)

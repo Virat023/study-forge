@@ -83,3 +83,73 @@ def compute_exam_timer(
         elapsed_minutes=total_elapsed // 60,
         is_overtime=remaining < 0,
     )
+
+@dataclass(frozen=True)
+class FlashcardDeckState:
+    index: int
+    total: int
+    revealed: bool
+    again_count: int
+    good_count: int
+    easy_count: int
+
+
+def advance_flashcard_deck(
+    *,
+    total: int,
+    index: int = 0,
+    revealed: bool = False,
+    again_count: int = 0,
+    good_count: int = 0,
+    easy_count: int = 0,
+    action: str,
+) -> FlashcardDeckState:
+    """Pure state transition for interactive flashcard study decks."""
+    safe_total = max(0, int(total))
+    if safe_total == 0:
+        return FlashcardDeckState(
+            index=0,
+            total=0,
+            revealed=False,
+            again_count=max(0, int(again_count)),
+            good_count=max(0, int(good_count)),
+            easy_count=max(0, int(easy_count)),
+        )
+
+    idx = max(0, min(int(index), safe_total - 1))
+    again = max(0, int(again_count))
+    good = max(0, int(good_count))
+    easy = max(0, int(easy_count))
+    rev = bool(revealed)
+
+    if action == "reveal":
+        rev = True
+    elif action == "again":
+        again += 1
+        idx = (idx + 1) % safe_total
+        rev = False
+    elif action == "good":
+        good += 1
+        idx = (idx + 1) % safe_total
+        rev = False
+    elif action == "easy":
+        easy += 1
+        idx = (idx + 1) % safe_total
+        rev = False
+    elif action == "reset":
+        idx = 0
+        rev = False
+        again = 0
+        good = 0
+        easy = 0
+    else:
+        raise ValueError(f"Unsupported flashcard action: {action}")
+
+    return FlashcardDeckState(
+        index=idx,
+        total=safe_total,
+        revealed=rev,
+        again_count=again,
+        good_count=good,
+        easy_count=easy,
+    )

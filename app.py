@@ -23,7 +23,7 @@ from study_forge.generator.summaries import (
     format_formula_sheet_md,
     generate_concept_summary,
 )
-from study_forge.practice import compute_exam_timer, summarize_exam_scores, SELF_RATINGS, clamp_index, rating_to_score, step_index
+from study_forge.practice import advance_flashcard_deck, compute_exam_timer, summarize_exam_scores, SELF_RATINGS, clamp_index, rating_to_score, step_index
 from study_forge.sessions import (
     StudySession,
     build_session_id,
@@ -929,3 +929,75 @@ with tab_mastery:
                 st.markdown(f"{item.priority}. **{item.topic}:** {item.suggested_action}")
         else:
             st.success(f"All practiced topics are at or above the {threshold:g}% threshold.")
+
+st.divider()
+st.subheader("Flashcard Study Mode")
+_raw_cards = st.text_area(
+    "Paste Q/A pairs (one per line, separated by `::`)",
+    placeholder="Deadlock condition::Mutual exclusion, hold and wait, no preemption, circular wait",
+    key="flashcard_deck_raw",
+    height=90,
+)
+_cards = [
+    tuple(part.strip() for part in line.split("::", 1))
+    for line in _raw_cards.splitlines()
+    if "::" in line
+]
+if _cards:
+    _d_idx = int(st.session_state.get("fc_idx", 0)) % len(_cards)
+    _d_rev = bool(st.session_state.get("fc_rev", False))
+    _d_again = int(st.session_state.get("fc_again", 0))
+    _d_good = int(st.session_state.get("fc_good", 0))
+    _d_easy = int(st.session_state.get("fc_easy", 0))
+
+    _q, _a = _cards[_d_idx]
+    st.markdown(f"**Card {_d_idx + 1} / {len(_cards)}:** {_q}")
+    if _d_rev:
+        st.info(_a)
+
+    fc1, fc2, fc3, fc4, fc5 = st.columns(5)
+    with fc1:
+        if st.button("Reveal Answer", key="fc_reveal_btn", use_container_width=True):
+            ns = advance_flashcard_deck(
+                total=len(_cards), index=_d_idx, revealed=_d_rev,
+                again_count=_d_again, good_count=_d_good, easy_count=_d_easy,
+                action="reveal",
+            )
+            st.session_state.update(fc_idx=ns.index, fc_rev=ns.revealed)
+            st.rerun()
+    with fc2:
+        if st.button("Again", key="fc_again_btn", use_container_width=True):
+            ns = advance_flashcard_deck(
+                total=len(_cards), index=_d_idx, revealed=_d_rev,
+                again_count=_d_again, good_count=_d_good, easy_count=_d_easy,
+                action="again",
+            )
+            st.session_state.update(fc_idx=ns.index, fc_rev=ns.revealed, fc_again=ns.again_count)
+            st.rerun()
+    with fc3:
+        if st.button("Good", key="fc_good_btn", use_container_width=True):
+            ns = advance_flashcard_deck(
+                total=len(_cards), index=_d_idx, revealed=_d_rev,
+                again_count=_d_again, good_count=_d_good, easy_count=_d_easy,
+                action="good",
+            )
+            st.session_state.update(fc_idx=ns.index, fc_rev=ns.revealed, fc_good=ns.good_count)
+            st.rerun()
+    with fc4:
+        if st.button("Easy", key="fc_easy_btn", use_container_width=True):
+            ns = advance_flashcard_deck(
+                total=len(_cards), index=_d_idx, revealed=_d_rev,
+                again_count=_d_again, good_count=_d_good, easy_count=_d_easy,
+                action="easy",
+            )
+            st.session_state.update(fc_idx=ns.index, fc_rev=ns.revealed, fc_easy=ns.easy_count)
+            st.rerun()
+    with fc5:
+        if st.button("Reset Deck", key="fc_reset_btn", use_container_width=True):
+            ns = advance_flashcard_deck(total=len(_cards), action="reset")
+            st.session_state.update(
+                fc_idx=ns.index, fc_rev=ns.revealed,
+                fc_again=ns.again_count, fc_good=ns.good_count, fc_easy=ns.easy_count,
+            )
+            st.rerun()
+    st.caption(f"Again: {_d_again} | Good: {_d_good} | Easy: {_d_easy}")
