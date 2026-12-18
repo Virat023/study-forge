@@ -223,3 +223,21 @@ def test_cli_sessions_merge_workflows(tmp_path: Path, monkeypatch, capsys):
     err_missing = capsys.readouterr().err
     assert rc_missing == 1
     assert "Error:" in err_missing
+
+def test_cli_sessions_merge_pdf_export(tmp_path: Path, monkeypatch, capsys):
+    from study_forge import cli
+    from study_forge.config import Settings
+    from study_forge.sessions import StudySession, save_session
+
+    data_dir = tmp_path / "data"
+    cfg = Settings(data_dir=data_dir)
+    save_session(StudySession(session_id="p1", topic="Pipelining", kind="summary", tags=["coa"], markdown_output="Stage latency."), settings=cfg)
+    save_session(StudySession(session_id="p2", topic="Caches", kind="summary", tags=["coa"], markdown_output="LRU hit rate."), settings=cfg)
+    monkeypatch.setenv("STUDY_FORGE_DATA_DIR", str(data_dir))
+
+    out_pdf = tmp_path / "exports" / "coa_pack.pdf"
+    rc = cli.main(["sessions", "--merge", "p1,p2", "--title", "COA Pack", "--pdf", str(out_pdf)])
+    out = capsys.readouterr().out
+    assert rc == 0
+    assert out_pdf.exists() and out_pdf.stat().st_size > 0
+    assert str(out_pdf) in out or "coa_pack.pdf" in out
