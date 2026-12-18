@@ -240,3 +240,45 @@ def import_sessions_zip(
             save_session(session, settings=cfg)
             imported_ids.append(session.session_id)
     return imported_ids
+
+def merge_sessions(
+    session_ids: list[str],
+    *,
+    title: str,
+    session_id: str | None = None,
+    settings: Settings | None = None,
+) -> StudySession:
+    """Merge multiple saved StudySession records into one combined session."""
+    if len(session_ids) < 2:
+        raise ValueError("At least two session IDs are required to merge.")
+    cleaned_title = title.strip()
+    if not cleaned_title:
+        raise ValueError("Merged session title cannot be empty.")
+
+    cfg = settings or get_settings()
+    sources = [load_session(sid, settings=cfg) for sid in session_ids]
+
+    merged_tags: list[str] = []
+    seen_tags: set[str] = set()
+    sections: list[str] = [f"# {cleaned_title}", ""]
+
+    for src in sources:
+        for tag in src.tags:
+            if tag not in seen_tags:
+                seen_tags.add(tag)
+                merged_tags.append(tag)
+        sections.append(f"## {src.topic} (`{src.session_id}`)")
+        sections.append("")
+        sections.append((src.markdown_output or "").strip())
+        sections.append("")
+
+    merged_id = session_id or f"merged-{'-'.join(s.session_id for s in sources[:3])}"
+    merged = StudySession(
+        session_id=merged_id,
+        topic=cleaned_title,
+        kind="merged",
+        tags=merged_tags,
+        markdown_output="\n".join(sections).strip() + "\n",
+    )
+    save_session(merged, settings=cfg)
+    return merged
