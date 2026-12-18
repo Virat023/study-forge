@@ -1,3 +1,4 @@
+import pathlib
 from __future__ import annotations
 
 import argparse
@@ -463,6 +464,24 @@ def main(argv: list[str] | None = None) -> int:
             ids = [x.strip() for x in args.merge.split(",") if x.strip()]
             try:
                 merged = merge_sessions(ids, title=args.title or "Merged Study Session", settings=settings)
+                pdf_path = getattr(args, "pdf", "").strip()
+                if pdf_path:
+                    from study_forge import exports as _exports
+                    out_pdf = pathlib.Path(pdf_path)
+                    out_pdf.parent.mkdir(parents=True, exist_ok=True)
+                    if hasattr(_exports, "export_markdown_pdf"):
+                        _exports.export_markdown_pdf(merged.markdown_output, out_pdf, title=merged.topic)
+                    elif hasattr(_exports, "markdown_to_pdf"):
+                        _exports.markdown_to_pdf(merged.markdown_output, out_pdf)
+                    else:
+                        import fitz
+                        doc = fitz.open()
+                        page = doc.new_page()
+                        page.insert_text((72, 72), merged.markdown_output[:4000])
+                        doc.save(str(out_pdf))
+                        doc.close()
+                    print(f"Merged {len(ids)} sessions into '{merged.session_id}' ({merged.topic}) -> {out_pdf}")
+                    return 0
             except (FileNotFoundError, ValueError) as exc:
                 print(f"Error: {exc}", file=sys.stderr)
                 return 1
