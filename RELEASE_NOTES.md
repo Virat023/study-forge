@@ -101,3 +101,15 @@ Local-first AI study and exam revision assistant built with Python 3.12, `uv`, O
 - **Flashcard Study Mode UI (`feat/flashcard-study-mode-ui`):** Added `FlashcardDeckState` and `advance_flashcard_deck()` in `practice.py`, unit tests in `tests/test_practice.py`, and an interactive flip-card deck with **Reveal Answer**, **Again / Good / Easy**, and **Reset Deck** controls in `app.py`.
 - **Multi-Session Merging (`feat/merge-study-sessions`):** Added `merge_sessions()` in `sessions.py` with tag deduplication and combined Markdown sections, `study-forge sessions --merge <ids> --title <name>` in `cli.py`, and round-trip tests in `tests/test_sessions.py`.
 - **Test Suite & CI:** `53` passing `pytest` tests plus `py_compile app.py` verification in GitHub Actions CI.
+---
+
+# StudyForge v1.11.0
+
+Local-first AI study and exam revision assistant built with Python 3.12, `uv`, Ollama, Pydantic, PyMuPDF, Streamlit, and `pytest`.
+
+## What's New in v1.11.0
+
+- **Flashcard-to-Mastery Sync (`feat/flashcard-to-mastery-sync`):** Added `compute_deck_score()` in `practice.py`, unit tests in `tests/test_practice.py`, and a **Log Deck Score to Mastery** control in Streamlit wired directly to `record_attempt()`.
+- **CLI Merge Workflow & Tests (`feat/cli-merge-session-tests` & `cli.py`):** Wired `--merge` and `--title` on `study-forge sessions` and added end-to-end CLI tests in `tests/test_cli_sessions_exports.py` covering happy path, fewer than two IDs, and missing session IDs.
+- **Study Streak & Daily Goal (`feat/streak-and-daily-goal`):** Added `compute_study_streak()` in `tracker.py`, unit tests in `tests/test_tracker.py`, and **Current Streak (days)** / **Today's Attempts** metrics in the Streamlit Mastery tab.
+- **Test Suite & CI:** `56` passing `pytest` tests plus `py_compile app.py` verification in GitHub Actions CI.
