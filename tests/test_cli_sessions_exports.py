@@ -165,3 +165,61 @@ def test_cli_sessions_zip_export_and_import(tmp_path: Path, monkeypatch, capsys)
     assert cli.main(["sessions", "--import-zip", str(archive), "--overwrite"]) == 0
     assert "Imported 1 session(s)" in capsys.readouterr().out
     assert load_session("s-net-1", settings=dst_cfg).topic == "TCP Congestion"
+
+def test_cli_sessions_merge_workflows(tmp_path: Path, monkeypatch, capsys):
+    from study_forge import cli
+    from study_forge.config import Settings
+    from study_forge.sessions import StudySession, load_session, save_session
+
+    data_dir = tmp_path / "data"
+    cfg = Settings(data_dir=data_dir)
+    save_session(
+        StudySession(
+            session_id="s-net-1",
+            topic="TCP Congestion",
+            kind="summary",
+            tags=["cn", "tcp"],
+            markdown_output="AIMD and slow start.",
+        ),
+        settings=cfg,
+    )
+    save_session(
+        StudySession(
+            session_id="s-net-2",
+            topic="DNS Resolution",
+            kind="summary",
+            tags=["tcp", "dns"],
+            markdown_output="Recursive vs iterative queries.",
+        ),
+        settings=cfg,
+    )
+    monkeypatch.setenv("STUDY_FORGE_DATA_DIR", str(data_dir))
+
+    # Happy path merge
+    rc = cli.main(
+        [
+            "sessions",
+            "--merge",
+            "s-net-1,s-net-2",
+            "--title",
+            "Networks Revision Pack",
+        ]
+    )
+    out = capsys.readouterr().out
+    assert rc == 0
+    assert "Merged 2 sessions" in out
+    merged = load_session("merged-s-net-1-s-net-2", settings=cfg)
+    assert merged.topic == "Networks Revision Pack"
+    assert merged.tags == ["cn", "tcp", "dns"]
+
+    # Fewer than two session IDs
+    rc_short = cli.main(["sessions", "--merge", "s-net-1", "--title", "Too Short"])
+    err_short = capsys.readouterr().err
+    assert rc_short == 1
+    assert "At least two session IDs" in err_short
+
+    # Missing session ID
+    rc_missing = cli.main(["sessions", "--merge", "s-net-1,does-not-exist", "--title", "Missing"])
+    err_missing = capsys.readouterr().err
+    assert rc_missing == 1
+    assert "Error:" in err_missing
