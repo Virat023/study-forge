@@ -37,6 +37,7 @@ from study_forge.ingestion.document_loader import LoadedDocument, load_documents
 from study_forge.tracker import (
     build_mastery_chart_rows,
     compute_study_streak,
+    compute_daily_goal_progress,
     export_mastery_csv,
     build_review_queue,
     build_revision_plan,
@@ -902,6 +903,9 @@ with tab_mastery:
         _sc1, _sc2 = st.columns(2)
         _sc1.metric("Current Streak (days)", _streak["current_streak"])
         _sc2.metric("Today's Attempts", _streak["attempts_today"])
+        _daily_target = st.number_input("Daily Attempt Goal", min_value=1, max_value=50, value=5, step=1, key="daily_goal_target")
+        _goal = compute_daily_goal_progress(_streak["attempts_today"], target=int(_daily_target))
+        st.progress(float(_goal["ratio"]), text=f"Daily Goal: {_goal['attempts_today']} / {_goal['target']} attempts" + (" (Goal Met!)" if _goal["goal_met"] else f" ({_goal['remaining']} left)"))
         _chart_rows = build_mastery_chart_rows(settings=settings)
         if _chart_rows:
             st.markdown("**Topic Mastery Chart (Weakest First)**")
