@@ -897,12 +897,12 @@ with tab_mastery:
             key="download_mastery_csv_btn",
         )
 
-            _chart_rows = build_mastery_chart_rows()
-            if _chart_rows:
+        _chart_rows = build_mastery_chart_rows(settings=settings)
+        if _chart_rows:
             st.markdown("**Topic Mastery Chart (Weakest First)**")
             st.bar_chart(
-            {r["topic"]: r["average_score"] for r in _chart_rows},
-            y_label="Average Score (%)",
+                {r["topic"]: r["average_score"] for r in _chart_rows},
+                y_label="Average Score (%)",
             )
             st.dataframe(_chart_rows, use_container_width=True, hide_index=True)
         st.markdown("**Spaced-Repetition Review Queue**")
