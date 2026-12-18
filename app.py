@@ -36,6 +36,7 @@ from study_forge.sessions import (
 from study_forge.ingestion.document_loader import LoadedDocument, load_documents
 from study_forge.tracker import (
     build_mastery_chart_rows,
+    compute_study_streak,
     export_mastery_csv,
     build_review_queue,
     build_revision_plan,
@@ -897,6 +898,10 @@ with tab_mastery:
             key="download_mastery_csv_btn",
         )
 
+        _streak = compute_study_streak(settings=settings)
+        _sc1, _sc2 = st.columns(2)
+        _sc1.metric("Current Streak (days)", _streak["current_streak"])
+        _sc2.metric("Today's Attempts", _streak["attempts_today"])
         _chart_rows = build_mastery_chart_rows(settings=settings)
         if _chart_rows:
             st.markdown("**Topic Mastery Chart (Weakest First)**")

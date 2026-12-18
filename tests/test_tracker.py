@@ -120,3 +120,14 @@ def test_build_mastery_chart_rows():
     assert [r["status"] for r in rows] == ["Weak", "Developing", "Strong"]
     assert rows[0]["average_score"] == 45.0
     assert rows[2]["best_score"] == 92.0
+
+def test_compute_study_streak():
+    from study_forge.tracker import compute_study_streak
+
+    assert compute_study_streak({}, today="2026-12-18") == {"current_streak": 0, "attempts_today": 0}
+    sample = {
+        "OS": {"last_reviewed": "2026-12-18T10:00:00"},
+        "CN": {"last_reviewed": "2026-12-17T09:00:00"},
+        "DBMS": {"last_reviewed": "2026-12-15T08:00:00"},
+    }
+    assert compute_study_streak(sample, today="2026-12-18") == {"current_streak": 2, "attempts_today": 1}
