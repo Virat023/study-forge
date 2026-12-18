@@ -104,3 +104,19 @@ def test_export_mastery_csv_and_json(tmp_path):
     assert len(json_out) == 2
     assert json_out[0]["topic"] == "OS: Deadlocks, Recovery"
     assert json_out[1]["topic"] == "DBMS BCNF"
+
+def test_build_mastery_chart_rows():
+    from study_forge.tracker import build_mastery_chart_rows
+
+    assert build_mastery_chart_rows({}) == []
+
+    sample = {
+        "Graphs": {"average_score": 88.4, "best_score": 92.0, "attempts": 3},
+        "DP": {"average_score": 45.0, "best_score": 50.0, "attempts": 2},
+        "OS Scheduling": {"average_score": 72.5, "best_score": 75.0, "attempts": 4},
+    }
+    rows = build_mastery_chart_rows(sample)
+    assert [r["topic"] for r in rows] == ["DP", "OS Scheduling", "Graphs"]
+    assert [r["status"] for r in rows] == ["Weak", "Developing", "Strong"]
+    assert rows[0]["average_score"] == 45.0
+    assert rows[2]["best_score"] == 92.0

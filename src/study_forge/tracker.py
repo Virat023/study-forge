@@ -303,3 +303,35 @@ def export_mastery_json(
         key=lambda r: (r.average_score, r.best_score, r.topic.lower()),
     )
     return json.dumps([rec.model_dump() for rec in records], indent=2)
+
+def build_mastery_chart_rows(
+    mastery: dict[str, dict] | None = None,
+    *,
+    weak_threshold: float = 60.0,
+    strong_threshold: float = 80.0,
+    settings: Settings | None = None,
+) -> list[dict[str, object]]:
+    """Return topic mastery rows sorted weakest-first for chart and table display."""
+    data = mastery if mastery is not None else load_mastery(settings=settings)
+    rows: list[dict[str, object]] = []
+    for topic, stats in data.items():
+        avg_score = round(float(stats.get("average_score", 0.0)), 1)
+        best_score = round(float(stats.get("best_score", 0.0)), 1)
+        attempts = int(stats.get("attempts", 0))
+        if avg_score < weak_threshold:
+            status = "Weak"
+        elif avg_score < strong_threshold:
+            status = "Developing"
+        else:
+            status = "Strong"
+        rows.append(
+            {
+                "topic": topic,
+                "average_score": avg_score,
+                "best_score": best_score,
+                "attempts": attempts,
+                "status": status,
+            }
+        )
+    rows.sort(key=lambda r: (float(r["average_score"]), str(r["topic"]).lower()))
+    return rows

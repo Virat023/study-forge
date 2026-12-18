@@ -34,7 +34,7 @@ from study_forge.sessions import (
     save_session,
 )
 from study_forge.ingestion.document_loader import LoadedDocument, load_documents
-from study_forge.tracker import (
+from study_forge.tracker import build_mastery_chart_rows, (
     export_mastery_csv,
     build_review_queue,
     build_revision_plan,
@@ -895,6 +895,15 @@ with tab_mastery:
             mime="text/csv",
             key="download_mastery_csv_btn",
         )
+
+            _chart_rows = build_mastery_chart_rows()
+            if _chart_rows:
+            st.markdown("**Topic Mastery Chart (Weakest First)**")
+            st.bar_chart(
+            {r["topic"]: r["average_score"] for r in _chart_rows},
+            y_label="Average Score (%)",
+            )
+            st.dataframe(_chart_rows, use_container_width=True, hide_index=True)
         st.markdown("**Spaced-Repetition Review Queue**")
         queue_items = build_review_queue(threshold=float(threshold), max_items=10, settings=settings)
         if queue_items:
