@@ -34,7 +34,8 @@ from study_forge.sessions import (
     save_session,
 )
 from study_forge.ingestion.document_loader import LoadedDocument, load_documents
-from study_forge.tracker import build_mastery_chart_rows, (
+from study_forge.tracker import (
+    build_mastery_chart_rows,
     export_mastery_csv,
     build_review_queue,
     build_revision_plan,
