@@ -351,7 +351,11 @@ def compute_study_streak(
     attempts_today = 0
 
     for stats in data.values():
-        last_seen = stats.get("last_reviewed") or stats.get("updated_at") or ""
+        last_seen = (
+            (stats.get("last_reviewed") or stats.get("updated_at"))
+            if isinstance(stats, dict)
+            else (getattr(stats, "last_reviewed", None) or getattr(stats, "updated_at", None))
+        ) or ""
         if isinstance(last_seen, str) and len(last_seen) >= 10:
             try:
                 d = date.fromisoformat(last_seen[:10])
