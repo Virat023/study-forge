@@ -203,3 +203,20 @@ def test_cli_plan_json_with_limit(tmp_path, monkeypatch, capsys):
     assert rc == 0
     parsed = json.loads(out)
     assert isinstance(parsed, list) and len(parsed) == 2
+
+def test_cli_queue_json_with_limit(tmp_path, monkeypatch, capsys):
+    import json
+    from study_forge import cli
+    from study_forge.config import Settings
+    from study_forge.tracker import record_attempt
+
+    cfg = Settings(data_dir=tmp_path / "data")
+    monkeypatch.setenv("STUDY_FORGE_DATA_DIR", str(cfg.data_dir))
+    for topic, score in [("OS", 40.0), ("CN", 50.0), ("DBMS", 55.0)]:
+        record_attempt(topic, score, settings=cfg)
+
+    rc = cli.main(["queue", "--limit", "2", "--json"])
+    out = capsys.readouterr().out
+    assert rc == 0
+    parsed = json.loads(out)
+    assert isinstance(parsed, list) and len(parsed) <= 2

@@ -157,6 +157,7 @@ def build_parser() -> argparse.ArgumentParser:
     queue_parser.add_argument("--threshold", type=float, default=75.0, help="Target mastery percentage threshold")
     queue_parser.add_argument("--limit", type=int, default=10, help="Maximum queue items to display")
     queue_parser.add_argument("--due-only", action="store_true", help="Only show topics currently due for review")
+    queue_parser.add_argument("--json", action="store_true", help="Output review queue as JSON")
 
     sessions_parser = subparsers.add_parser("sessions", help="List, inspect, or delete saved study sessions")
     sessions_parser.add_argument("--list", action="store_true", help="List saved sessions")
@@ -380,6 +381,13 @@ def main(argv: list[str] | None = None) -> int:
         items = build_review_queue(threshold=args.threshold, max_items=args.limit, settings=settings)
         if getattr(args, "due_only", False):
             items = [item for item in items if getattr(item, "due_now", False)]
+        if getattr(args, "json", False):
+            payload = [
+                it.to_dict() if hasattr(it, "to_dict") else getattr(it, "__dict__", str(it))
+                for it in items
+            ]
+            print(json.dumps(payload, indent=2, default=str))
+            return 0
         if not items:
             print("No topics in review queue.")
             return 0
