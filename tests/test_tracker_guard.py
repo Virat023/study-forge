@@ -1,4 +1,4 @@
-﻿import json
+import json
 
 from study_forge.tracker_guard import load_json_records_safely
 
@@ -42,3 +42,19 @@ def test_load_json_records_safely_corrupt_json(tmp_path):
     assert report.corrupt_file is True
     assert report.records == []
     assert "Malformed JSON" in (report.error or "")
+
+def test_quarantine_corrupt_tracker_stays_in_dir(tmp_path):
+    from study_forge.tracker_guard import quarantine_corrupt_tracker
+
+    data_dir = tmp_path / "data"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    corrupt = data_dir / "attempts.json"
+    corrupt.write_text("{broken-tracker", encoding="utf-8")
+
+    snap = quarantine_corrupt_tracker(corrupt)
+    assert snap is not None
+    assert snap.parent == data_dir
+    assert snap.suffix == ".bak"
+    assert snap.read_text(encoding="utf-8") == "{broken-tracker"
+    assert quarantine_corrupt_tracker(data_dir / "missing.json") is None
+

@@ -1,4 +1,5 @@
-﻿from __future__ import annotations
+from __future__ import annotations
+from datetime import datetime, timezone
 
 import json
 from dataclasses import dataclass
@@ -67,3 +68,20 @@ def load_json_records_safely(path: Path) -> TrackerLoadReport:
             dropped += 1
 
     return TrackerLoadReport(records=valid, dropped_count=dropped)
+
+def quarantine_corrupt_tracker(path: Path) -> Path | None:
+    """Copy a corrupt tracker file to a same-directory .bak snapshot before repair."""
+    target = Path(path)
+    if not target.exists() or not target.is_file():
+        return None
+
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    candidate = target.parent / f"{target.name}.{stamp}.bak"
+    counter = 1
+    while candidate.exists():
+        candidate = target.parent / f"{target.name}.{stamp}.{counter}.bak"
+        counter += 1
+
+    candidate.write_bytes(target.read_bytes())
+    return candidate
+
