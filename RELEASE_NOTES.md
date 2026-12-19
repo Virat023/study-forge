@@ -185,3 +185,15 @@ Local-first AI study and exam revision assistant built with Python 3.12, `uv`, O
 - **Queue JSON Output (`feat/cli-queue-json-output`):** Added `--json` to `study-forge queue` in `src/study_forge/cli.py` (preserving `--due-only` and `--limit`) with CLI test coverage in `tests/test_cli.py`.
 - **Streamlit Queue Toggle Regression Guard (`test/streamlit-queue-toggle-guard`):** Added `tests/test_app_queue_toggle.py` verifying `queue_due_only_toggle`, `due_now`, and `py_compile app.py`.
 - **Test Suite & CI:** `69` passing `pytest` tests (0 warnings) plus `py_compile app.py` verification in GitHub Actions CI.
+---
+
+# StudyForge v1.18.0
+
+Local-first AI study and exam revision assistant built with Python 3.12, `uv`, Ollama, Pydantic, PyMuPDF, Streamlit, and `pytest`.
+
+## What's New in v1.18.0
+
+- **Merged PDF Slug Length Guard (`fix/merged-pdf-slug-length-guard`):** Capped `build_merged_pdf_filename()` slugs at 64 characters without trailing hyphens in `src/study_forge/pdf_export.py` with boundary tests in `tests/test_pdf_export.py`.
+- **Sessions JSON Output (`feat/cli-sessions-json-output`):** Added `--json` to `study-forge sessions` in `src/study_forge/cli.py` (preserving `--kind` filtering) with CLI test coverage in `tests/test_cli_sessions_exports.py`.
+- **Streamlit Merged PDF Filename Parity (`feat/streamlit-merged-pdf-filename-parity`):** Wired `build_merged_pdf_filename()` into `app.py` download controls and added regression guard coverage in `tests/test_app_queue_toggle.py`.
+- **Test Suite & CI:** Passing `pytest` suite (0 warnings) plus `py_compile app.py` verification in GitHub Actions CI.
