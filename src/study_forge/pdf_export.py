@@ -37,3 +37,11 @@ def resolve_safe_export_path(base_dir: Path, filename: str) -> Path:
     if base not in target.parents:
         raise ValueError(f"Export path escapes base directory: {filename!r}")
     return target
+
+def prepare_export_destination(base_dir: Path, topic_label: str) -> Path:
+    """Create base_dir and return a safe .pdf export path for topic_label."""
+    dest_dir = Path(base_dir)
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    filename = build_merged_pdf_filename(topic_label)
+    return resolve_safe_export_path(dest_dir, filename)
+

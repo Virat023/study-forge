@@ -83,3 +83,13 @@ def test_resolve_safe_export_path_traversal_guard(tmp_path):
 
     with pytest.raises(ValueError):
         resolve_safe_export_path(tmp_path, "../../..")
+
+def test_prepare_export_destination_guards_and_creates_dir(tmp_path):
+    from study_forge.pdf_export import prepare_export_destination
+
+    out_dir = tmp_path / "exports" / "nested"
+    target = prepare_export_destination(out_dir, "../../OS + CN Pack")
+    assert out_dir.exists()
+    assert target.parent == out_dir.resolve()
+    assert target.suffix == ".pdf"
+
