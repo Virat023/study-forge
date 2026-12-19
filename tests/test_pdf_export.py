@@ -62,3 +62,13 @@ def test_build_merged_pdf_filename():
     assert build_merged_pdf_filename("OS & CN: Final Prep!") == "os-cn-final-prep.pdf"
     assert build_merged_pdf_filename("   ") == "combined-revision-pack.pdf"
     assert build_merged_pdf_filename("///") == "combined-revision-pack.pdf"
+
+def test_build_merged_pdf_filename_length_guard():
+    from study_forge.pdf_export import build_merged_pdf_filename
+
+    long_title = " ".join(["OperatingSystems"] * 8)
+    fname = build_merged_pdf_filename(long_title)
+    assert fname.endswith(".pdf")
+    stem = fname[:-4]
+    assert len(stem) <= 64
+    assert not stem.endswith("-")
