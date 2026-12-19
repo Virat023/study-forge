@@ -5,7 +5,7 @@ def build_merged_pdf_filename(title: str) -> str:
     import re
 
     clean = (title or "").strip().lower()
-    slug = re.sub(r"[^a-z0-9]+", "-", clean).strip("-")
+    slug = re.sub(r"[^a-z0-9]+", "-", clean).strip("-")[:64].rstrip("-")
     return f"{slug or 'combined-revision-pack'}.pdf"
 
 
