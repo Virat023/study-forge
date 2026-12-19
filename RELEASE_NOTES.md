@@ -232,3 +232,15 @@ Local-first AI study and exam revision assistant built with Python 3.12, `uv`, O
 - **CLI `doctor` Subcommand (`feat/cli-doctor-subcommand`):** Wired `run_doctor()` into `src/study_forge/cli.py` with `--json` output parity and non-zero exit codes when degraded, covered by `tests/test_cli_doctor.py`.
 - **Streamlit Doctor Badge & Streak Fix (`feat/streamlit-doctor-status-badge`):** Added `render_workspace_health_badge()` and `resolve_safe_export_path` wiring in `app.py`, fixed `TopicMasteryRecord` attribute handling in `src/study_forge/tracker.py`, and added regression tests in `tests/test_app_doctor_wiring.py`.
 - **Test Suite & CI:** Passing `pytest` suite (0 warnings) plus `py_compile app.py` verification in GitHub Actions CI.
+---
+
+# StudyForge v1.22.0
+
+Local-first AI study and exam revision assistant built with Python 3.12, `uv`, Ollama, Pydantic, PyMuPDF, Streamlit, and `pytest`.
+
+## What's New in v1.22.0
+
+- **Auto-Quarantine in `study-forge doctor` (`feat/doctor-auto-quarantine-flag`):** Added `--quarantine` to `src/study_forge/cli.py` so corrupt tracker files snapshot to same-directory `.bak` files via `quarantine_corrupt_tracker()` and report `quarantine_backup` in text and `--json` output, tested in `tests/test_cli_doctor.py`.
+- **Safe Export Destination Helper (`feat/pdf-export-safe-write-guard`):** Added `prepare_export_destination()` in `src/study_forge/pdf_export.py` combining `build_merged_pdf_filename()` and `resolve_safe_export_path()`, tested in `tests/test_pdf_export.py`.
+- **Streak & Recovery Regression Matrix (`test/v122-cli-and-tracker-matrix`):** Fixed `TopicMasteryRecord` `history` handling in `compute_study_streak()` (`src/study_forge/tracker.py`) and added end-to-end matrix coverage in `tests/test_release_smoke.py`.
+- **Test Suite & CI:** `97` passing `pytest` tests (0 warnings) plus `py_compile app.py` verification in GitHub Actions CI.
