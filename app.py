@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from study_forge.pdf_export import render_merged_session_pdf_bytes
+
 from pathlib import Path
 import tempfile
 import pandas as pd
@@ -1040,4 +1042,11 @@ if st.button("Merge Selected Sessions", key="merge_sessions_btn"):
             file_name=format_merged_session_filename(_merged.topic),
             mime="text/markdown",
             key="download_merged_md_btn",
+        )
+        st.download_button(
+            "Download Merged PDF",
+            data=render_merged_session_pdf_bytes(_merged.topic, _merged.markdown_output),
+            file_name=format_merged_session_filename(_merged.topic).replace(".md", ".pdf"),
+            mime="application/pdf",
+            key="download_merged_pdf_btn",
         )
