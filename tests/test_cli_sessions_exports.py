@@ -241,3 +241,18 @@ def test_cli_sessions_merge_pdf_export(tmp_path: Path, monkeypatch, capsys):
     assert rc == 0
     assert out_pdf.exists() and out_pdf.stat().st_size > 0
     assert str(out_pdf) in out or "coa_pack.pdf" in out
+
+def test_cli_sessions_list_kind_filter(tmp_path: Path, monkeypatch, capsys):
+    from study_forge import cli
+    from study_forge.config import Settings
+    from study_forge.sessions import StudySession, save_session
+
+    cfg = Settings(data_dir=tmp_path / "data")
+    monkeypatch.setenv("STUDY_FORGE_DATA_DIR", str(cfg.data_dir))
+    save_session(StudySession(session_id="k1", topic="TCP", kind="summary", markdown_output="Notes"), settings=cfg)
+    save_session(StudySession(session_id="k2", topic="CN Pack", kind="merged", markdown_output="Combined"), settings=cfg)
+
+    rc = cli.main(["sessions", "--list", "--kind", "merged"])
+    out = capsys.readouterr().out
+    assert rc == 0
+    assert "k2" in out

@@ -26,6 +26,7 @@ from study_forge.generator.summaries import (
     generate_concept_summary,
 )
 from study_forge.sessions import (
+    filter_sessions_by_kind,
     merge_sessions,
     delete_session,
     filter_sessions,
@@ -505,6 +506,7 @@ def main(argv: list[str] | None = None) -> int:
             kind=args.kind,
             tag=args.tag,
         )
+        matches = filter_sessions_by_kind(matches, getattr(args, "kind", "all"))
         if not matches:
             print("No matching saved sessions found.")
             return 0
