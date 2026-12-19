@@ -125,3 +125,15 @@ Local-first AI study and exam revision assistant built with Python 3.12, `uv`, O
 - **Streamlit Merge Sessions UI (`feat/streamlit-merge-sessions-ui`):** Added `format_merged_session_filename()` in `sessions.py`, unit tests in `tests/test_sessions.py`, and a **Merge Selected Sessions** panel with Markdown download in `app.py`.
 - **Merged Session PDF Export (`feat/merged-session-pdf-export`):** Added optional `--pdf <output_path>` to `study-forge sessions --merge` in `cli.py` with end-to-end CLI tests in `tests/test_cli_sessions_exports.py`.
 - **Test Suite & CI:** `59` passing `pytest` tests plus `py_compile app.py` verification in GitHub Actions CI.
+---
+
+# StudyForge v1.13.0
+
+Local-first AI study and exam revision assistant built with Python 3.12, `uv`, Ollama, Pydantic, PyMuPDF, Streamlit, and `pytest`.
+
+## What's New in v1.13.0
+
+- **CLI Streak & Daily Goal Summary (`feat/cli-streak-and-goal`):** Added `--daily-goal` to `study-forge mastery` in `src/study_forge/cli.py` printing streak and daily attempt progress, with CLI test coverage in `tests/test_cli.py`.
+- **Session Kind Filtering:** Added `filter_sessions_by_kind()` in `src/study_forge/sessions.py`, unit tests in `tests/test_sessions.py`, and kind filtering wiring in `app.py`.
+- **CLI Merged Session PDF Export:** Wired `sessions --merge --pdf` to `export_markdown_to_pdf()` in `src/study_forge/cli.py` with end-to-end verification in `tests/test_cli_sessions_exports.py`.
+- **Test Suite & CI:** `61` passing `pytest` tests plus `py_compile app.py` verification in GitHub Actions CI.
