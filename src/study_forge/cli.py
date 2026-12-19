@@ -39,6 +39,8 @@ from study_forge.sessions import (
 )
 from study_forge.ingestion.document_loader import load_documents
 from study_forge.tracker import (
+    compute_daily_goal_progress,
+    compute_study_streak,
     build_review_queue,
     build_revision_plan,
     get_weak_topics,
@@ -142,7 +144,8 @@ def build_parser() -> argparse.ArgumentParser:
     score_parser.add_argument("topic", help="Topic name")
     score_parser.add_argument("score_pct", type=float, help="Score percentage (0 to 100)")
 
-    subparsers.add_parser("mastery", help="Display recorded topic mastery")
+    mastery_parser = subparsers.add_parser("mastery", help="Display recorded topic mastery")
+    mastery_parser.add_argument("--daily-goal", type=int, default=5, help="Daily attempt target for mastery summary")
 
     plan_parser = subparsers.add_parser("plan", help="Show prioritized revision plan for weak topics")
     plan_parser.add_argument("--threshold", type=float, default=75.0, help="Mastery threshold percentage")
@@ -167,6 +170,7 @@ def build_parser() -> argparse.ArgumentParser:
     sessions_parser.add_argument("--overwrite", action="store_true", help="Overwrite existing sessions when importing from ZIP")
     sessions_parser.add_argument("--merge", default="", help="Comma-separated session IDs to merge")
     sessions_parser.add_argument("--title", default="", help="Title for the merged session")
+    sessions_parser.add_argument("--pdf", default="", help="Optional output PDF path for merged session")
 
     return parser
 
@@ -343,6 +347,10 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "mastery":
+        _streak = compute_study_streak(settings=settings)
+        _goal = compute_daily_goal_progress(_streak["attempts_today"], target=int(getattr(args, "daily_goal", 5)))
+        _status = "Goal Met!" if _goal["goal_met"] else f'{_goal["remaining"]} left'
+        print(f'Streak: {_streak["current_streak"]} day(s) | Today: {_goal["attempts_today"]}/{_goal["target"]} attempts ({_status})')
         if getattr(args, "export", None) is not None:
             out_path: Path = args.export
             out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -467,21 +475,10 @@ def main(argv: list[str] | None = None) -> int:
                 merged = merge_sessions(ids, title=args.title or "Merged Study Session", settings=settings)
                 pdf_path = getattr(args, "pdf", "").strip()
                 if pdf_path:
-                    from study_forge import exports as _exports
                     out_pdf = pathlib.Path(pdf_path)
                     out_pdf.parent.mkdir(parents=True, exist_ok=True)
-                    if hasattr(_exports, "export_markdown_pdf"):
-                        _exports.export_markdown_pdf(merged.markdown_output, out_pdf, title=merged.topic)
-                    elif hasattr(_exports, "markdown_to_pdf"):
-                        _exports.markdown_to_pdf(merged.markdown_output, out_pdf)
-                    else:
-                        import fitz
-                        doc = fitz.open()
-                        page = doc.new_page()
-                        page.insert_text((72, 72), merged.markdown_output[:4000])
-                        doc.save(str(out_pdf))
-                        doc.close()
-                    print(f"Merged {len(ids)} sessions into '{merged.session_id}' ({merged.topic}) -> {out_pdf}")
+                    saved_pdf = export_markdown_to_pdf(merged.markdown_output, out_pdf)
+                    print(f"Merged {len(ids)} sessions into '{merged.session_id}' ({merged.topic}) -> {saved_pdf}")
                     return 0
             except (FileNotFoundError, ValueError) as exc:
                 print(f"Error: {exc}", file=sys.stderr)

@@ -25,6 +25,7 @@ from study_forge.generator.summaries import (
 )
 from study_forge.practice import compute_deck_score, advance_flashcard_deck, compute_exam_timer, summarize_exam_scores, SELF_RATINGS, clamp_index, rating_to_score, step_index
 from study_forge.sessions import (
+    filter_sessions_by_kind,
     format_merged_session_filename,
     merge_sessions,
     StudySession,
@@ -1022,7 +1023,9 @@ if _cards:
 st.divider()
 st.subheader("Merge Selected Sessions")
 _saved_sessions = list_sessions(settings=settings) if "list_sessions" in globals() else []
-_session_ids = [s.session_id for s in _saved_sessions]
+_merge_kind = st.selectbox("Filter by kind", options=["all", "merged", "summary", "flashcards", "questions"], key="merge_kind_filter")
+_filtered_sessions = filter_sessions_by_kind(_saved_sessions, _merge_kind)
+_session_ids = [s.session_id for s in _filtered_sessions]
 _selected_ids = st.multiselect("Select 2+ sessions to merge", options=_session_ids, key="merge_session_ids")
 _merge_title = st.text_input("Merged Pack Title", value="Combined Revision Pack", key="merge_session_title")
 if st.button("Merge Selected Sessions", key="merge_sessions_btn"):
