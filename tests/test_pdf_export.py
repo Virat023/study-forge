@@ -49,3 +49,9 @@ def test_render_merged_session_pdf_bytes():
 
     pdf_bytes = render_merged_session_pdf_bytes("CN Pack", "## TCP\nNotes")
     assert pdf_bytes.startswith(b"%PDF-") and len(pdf_bytes) > 100
+
+def test_render_merged_session_pdf_bytes_empty_inputs():
+    from study_forge.pdf_export import render_merged_session_pdf_bytes
+
+    pdf_bytes = render_merged_session_pdf_bytes("   ", "")
+    assert pdf_bytes.startswith(b"%PDF-") and len(pdf_bytes) > 100
