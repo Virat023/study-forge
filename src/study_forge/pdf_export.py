@@ -22,3 +22,17 @@ def render_merged_session_pdf_bytes(title: str, markdown_text: str) -> bytes:
     with tempfile.TemporaryDirectory() as tmp:
         saved_pdf = export_markdown_to_pdf(body, Path(tmp) / filename)
         return Path(saved_pdf).read_bytes()
+
+def resolve_safe_export_path(base_dir: Path, filename: str) -> Path:
+    """Resolve a PDF export path strictly inside base_dir without traversal."""
+    base = Path(base_dir).resolve()
+    normalized = filename.replace("\\", "/").strip()
+    name = normalized.split("/")[-1].strip()
+    if not name or name in {".", ".."}:
+        raise ValueError(f"Invalid export filename: {filename!r}")
+    if not name.lower().endswith(".pdf"):
+        name = f"{name}.pdf"
+    target = (base / name).resolve()
+    if base not in target.parents:
+        raise ValueError(f"Export path escapes base directory: {filename!r}")
+    return target
