@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 from study_forge.doctor import run_doctor
+from study_forge.tracker_guard import quarantine_corrupt_tracker
 from study_forge.config import get_settings
 from study_forge.evaluation.answer_evaluator import evaluate_answer
 from study_forge.generator.flashcards import (
@@ -93,6 +94,7 @@ def build_parser() -> argparse.ArgumentParser:
     doctor_parser = subparsers.add_parser("doctor", help="Inspect local data directory and tracker health")
     doctor_parser.add_argument("--data-dir", default=None, help="Override StudyForge data directory")
     doctor_parser.add_argument("--json", action="store_true", help="Emit JSON health report")
+    doctor_parser.add_argument("--quarantine", action="store_true", help="Save a .bak snapshot if tracker JSON is corrupt")
     subparsers.add_parser("health", help="Check local Ollama server connectivity")
 
     ask_parser = subparsers.add_parser("ask", help="Generate a study explanation or revision prompt")
@@ -194,9 +196,18 @@ def _cmd_doctor(args) -> int:
         or (Path.cwd() / "data")
     )
     report = run_doctor(data_dir)
+    backup_path = None
+    if getattr(args, "quarantine", False) and report.tracker_corrupt:
+        snap = quarantine_corrupt_tracker(Path(report.tracker_file))
+        backup_path = str(snap) if snap is not None else None
+
     if getattr(args, "json", False):
-        print(json.dumps(report.to_dict(), indent=2))
+        payload = report.to_dict()
+        if getattr(args, "quarantine", False):
+            payload["quarantine_backup"] = backup_path
+        print(json.dumps(payload, indent=2))
         return 0
+
     status = "OK" if report.healthy else "DEGRADED"
     print(
         f"[{status}] data_dir={report.data_dir} writable={report.data_dir_writable} "
@@ -205,6 +216,8 @@ def _cmd_doctor(args) -> int:
     )
     if report.tracker_error:
         print(f"tracker_error: {report.tracker_error}")
+    if backup_path:
+        print(f"quarantine_backup: {backup_path}")
     return 0 if report.healthy else 1
 
 
