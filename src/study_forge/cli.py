@@ -3,6 +3,7 @@ from __future__ import annotations
 import pathlib
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -150,6 +151,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     plan_parser = subparsers.add_parser("plan", help="Show prioritized revision plan for weak topics")
     plan_parser.add_argument("--threshold", type=float, default=75.0, help="Mastery threshold percentage")
+    plan_parser.add_argument("--limit", type=int, default=None, help="Maximum revision plan items to display")
+    plan_parser.add_argument("--json", action="store_true", help="Output revision plan as JSON")
     queue_parser = subparsers.add_parser("queue", help="Show prioritized spaced-repetition review queue")
     queue_parser.add_argument("--threshold", type=float, default=75.0, help="Target mastery percentage threshold")
     queue_parser.add_argument("--limit", type=int, default=10, help="Maximum queue items to display")
@@ -391,6 +394,16 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "plan":
         recs = build_revision_plan(threshold=args.threshold, settings=settings)
+        limit = getattr(args, "limit", None)
+        if limit is not None and limit >= 0:
+            recs = recs[:limit]
+        if getattr(args, "json", False):
+            payload = [
+                r.to_dict() if hasattr(r, "to_dict") else getattr(r, "__dict__", str(r))
+                for r in recs
+            ]
+            print(json.dumps(payload, indent=2, default=str))
+            return 0
         if not recs:
             print(f"No topics below {args.threshold}% threshold.")
             return 0
