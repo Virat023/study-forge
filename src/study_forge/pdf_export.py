@@ -1,5 +1,14 @@
 from __future__ import annotations
 
+def build_merged_pdf_filename(title: str) -> str:
+    """Return a deterministic, filesystem-safe PDF filename for a merged pack."""
+    import re
+
+    clean = (title or "").strip().lower()
+    slug = re.sub(r"[^a-z0-9]+", "-", clean).strip("-")
+    return f"{slug or 'combined-revision-pack'}.pdf"
+
+
 def render_merged_session_pdf_bytes(title: str, markdown_text: str) -> bytes:
     """Render a merged session into PDF bytes via export_markdown_to_pdf."""
     import tempfile
@@ -9,6 +18,7 @@ def render_merged_session_pdf_bytes(title: str, markdown_text: str) -> bytes:
     clean_title = (title or "").strip() or "Combined Revision Pack"
     clean_body = (markdown_text or "").strip() or "_No merged content available._"
     body = f"# {clean_title}\n\n{clean_body}"
+    filename = build_merged_pdf_filename(clean_title)
     with tempfile.TemporaryDirectory() as tmp:
-        saved_pdf = export_markdown_to_pdf(body, Path(tmp) / "merged_pack.pdf")
+        saved_pdf = export_markdown_to_pdf(body, Path(tmp) / filename)
         return Path(saved_pdf).read_bytes()
