@@ -173,3 +173,15 @@ Local-first AI study and exam revision assistant built with Python 3.12, `uv`, O
 - **Plan JSON Output (`feat/cli-plan-json-output`):** Added `--json` to `study-forge plan` in `src/study_forge/cli.py` (preserving `--limit` slicing) with CLI test coverage in `tests/test_cli.py`.
 - **Streamlit Due-Now Queue Toggle (`feat/streamlit-queue-due-only-toggle`):** Added a **Due now only** checkbox around the review queue controls in `app.py`.
 - **Test Suite & CI:** `66` passing `pytest` tests (0 warnings) plus `py_compile app.py` verification in GitHub Actions CI.
+---
+
+# StudyForge v1.17.0
+
+Local-first AI study and exam revision assistant built with Python 3.12, `uv`, Ollama, Pydantic, PyMuPDF, Streamlit, and `pytest`.
+
+## What's New in v1.17.0
+
+- **Deterministic Merged PDF Filenames (`fix/merged-pdf-deterministic-filename`):** Added `build_merged_pdf_filename()` in `src/study_forge/pdf_export.py` with unit tests in `tests/test_pdf_export.py`.
+- **Queue JSON Output (`feat/cli-queue-json-output`):** Added `--json` to `study-forge queue` in `src/study_forge/cli.py` (preserving `--due-only` and `--limit`) with CLI test coverage in `tests/test_cli.py`.
+- **Streamlit Queue Toggle Regression Guard (`test/streamlit-queue-toggle-guard`):** Added `tests/test_app_queue_toggle.py` verifying `queue_due_only_toggle`, `due_now`, and `py_compile app.py`.
+- **Test Suite & CI:** `69` passing `pytest` tests (0 warnings) plus `py_compile app.py` verification in GitHub Actions CI.
