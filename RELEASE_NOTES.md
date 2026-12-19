@@ -149,3 +149,15 @@ Local-first AI study and exam revision assistant built with Python 3.12, `uv`, O
 - **CLI Session Kind Filtering (`feat/cli-sessions-kind-filter`):** Wired `filter_sessions_by_kind()` into the `sessions` listing path in `src/study_forge/cli.py` with tests in `tests/test_cli_sessions_exports.py`.
 - **Streamlit Merged Session PDF Download (`feat/streamlit-merged-pdf-download`):** Added `render_merged_session_pdf_bytes()` in `src/study_forge/pdf_export.py`, **Download Merged PDF** button in `app.py`, and unit tests in `tests/test_pdf_export.py`.
 - **Test Suite & CI:** `63` passing `pytest` tests plus `py_compile app.py` verification in GitHub Actions CI.
+---
+
+# StudyForge v1.15.0
+
+Local-first AI study and exam revision assistant built with Python 3.12, `uv`, Ollama, Pydantic, PyMuPDF, Streamlit, and `pytest`.
+
+## What's New in v1.15.0
+
+- **PyMuPDF Warning Cleanup (`chore/pymupdf-warning-cleanup`):** Replaced deprecated `fitz` usage with `pymupdf` in `src/study_forge/pdf_export.py` for a zero-warning test run.
+- **Unified PDF Export Pipeline (`refactor/reuse-generator-pdf-export`):** Delegated `render_merged_session_pdf_bytes()` to `export_markdown_to_pdf()` via a temporary directory so Streamlit PDF downloads share CLI formatting.
+- **Due-Only Queue Filter (`feat/cli-plan-due-only-flag`):** Added `--due-only` to `study-forge queue` in `src/study_forge/cli.py` with CLI test coverage in `tests/test_cli.py`.
+- **Test Suite & CI:** `64` passing `pytest` tests (0 warnings) plus `py_compile app.py` verification in GitHub Actions CI.
