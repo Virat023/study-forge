@@ -920,7 +920,10 @@ with tab_mastery:
             )
             st.dataframe(_chart_rows, use_container_width=True, hide_index=True)
         st.markdown("**Spaced-Repetition Review Queue**")
+        _due_only = st.checkbox("Due now only", value=False, key="queue_due_only_toggle")
         queue_items = build_review_queue(threshold=float(threshold), max_items=10, settings=settings)
+        if _due_only:
+            queue_items = [item for item in queue_items if getattr(item, "due_now", False)]
         if queue_items:
             for q_item in queue_items:
                 badge = "DUE" if q_item.due_now else "UPCOMING"
