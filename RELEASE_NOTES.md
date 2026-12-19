@@ -161,3 +161,15 @@ Local-first AI study and exam revision assistant built with Python 3.12, `uv`, O
 - **Unified PDF Export Pipeline (`refactor/reuse-generator-pdf-export`):** Delegated `render_merged_session_pdf_bytes()` to `export_markdown_to_pdf()` via a temporary directory so Streamlit PDF downloads share CLI formatting.
 - **Due-Only Queue Filter (`feat/cli-plan-due-only-flag`):** Added `--due-only` to `study-forge queue` in `src/study_forge/cli.py` with CLI test coverage in `tests/test_cli.py`.
 - **Test Suite & CI:** `64` passing `pytest` tests (0 warnings) plus `py_compile app.py` verification in GitHub Actions CI.
+---
+
+# StudyForge v1.16.0
+
+Local-first AI study and exam revision assistant built with Python 3.12, `uv`, Ollama, Pydantic, PyMuPDF, Streamlit, and `pytest`.
+
+## What's New in v1.16.0
+
+- **Merged PDF Empty-Input Guard (`fix/merged-pdf-empty-body-guard`):** Hardened `render_merged_session_pdf_bytes()` in `src/study_forge/pdf_export.py` with fallback headings/body text and added regression tests in `tests/test_pdf_export.py`.
+- **Plan JSON Output (`feat/cli-plan-json-output`):** Added `--json` to `study-forge plan` in `src/study_forge/cli.py` (preserving `--limit` slicing) with CLI test coverage in `tests/test_cli.py`.
+- **Streamlit Due-Now Queue Toggle (`feat/streamlit-queue-due-only-toggle`):** Added a **Due now only** checkbox around the review queue controls in `app.py`.
+- **Test Suite & CI:** `66` passing `pytest` tests (0 warnings) plus `py_compile app.py` verification in GitHub Actions CI.
