@@ -256,3 +256,18 @@ def test_cli_sessions_list_kind_filter(tmp_path: Path, monkeypatch, capsys):
     out = capsys.readouterr().out
     assert rc == 0
     assert "k2" in out
+
+def test_cli_sessions_json_output(tmp_path, monkeypatch, capsys):
+    import json
+    from study_forge import cli
+    from study_forge.config import Settings
+
+    cfg = Settings(data_dir=tmp_path / "data")
+    cfg.data_dir.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("STUDY_FORGE_DATA_DIR", str(cfg.data_dir))
+
+    rc = cli.main(["sessions", "--json"])
+    out = capsys.readouterr().out
+    assert rc == 0
+    parsed = json.loads(out)
+    assert isinstance(parsed, list)
