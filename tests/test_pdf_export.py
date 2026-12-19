@@ -43,3 +43,9 @@ def test_export_markdown_to_pdf_bytes_returns_valid_pdf_stream():
     assert isinstance(pdf_bytes, bytes)
     assert pdf_bytes.startswith(b"%PDF")
     assert len(pdf_bytes) > 100
+
+def test_render_merged_session_pdf_bytes():
+    from study_forge.pdf_export import render_merged_session_pdf_bytes
+
+    pdf_bytes = render_merged_session_pdf_bytes("CN Pack", "## TCP\nNotes")
+    assert pdf_bytes.startswith(b"%PDF-") and len(pdf_bytes) > 100
