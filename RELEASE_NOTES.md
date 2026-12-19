@@ -197,3 +197,15 @@ Local-first AI study and exam revision assistant built with Python 3.12, `uv`, O
 - **Sessions JSON Output (`feat/cli-sessions-json-output`):** Added `--json` to `study-forge sessions` in `src/study_forge/cli.py` (preserving `--kind` filtering) with CLI test coverage in `tests/test_cli_sessions_exports.py`.
 - **Streamlit Merged PDF Filename Parity (`feat/streamlit-merged-pdf-filename-parity`):** Wired `build_merged_pdf_filename()` into `app.py` download controls and added regression guard coverage in `tests/test_app_queue_toggle.py`.
 - **Test Suite & CI:** Passing `pytest` suite (0 warnings) plus `py_compile app.py` verification in GitHub Actions CI.
+---
+
+# StudyForge v1.19.0
+
+Local-first AI study and exam revision assistant built with Python 3.12, `uv`, Ollama, Pydantic, PyMuPDF, Streamlit, and `pytest`.
+
+## What's New in v1.19.0
+
+- **Ollama Timeout & Fallback Guard (`fix/ollama-timeout-fallback-guard`):** Added `OllamaCallResult`, `classify_ollama_exception()`, and `call_ollama_with_fallback()` in `src/study_forge/ollama_guard.py` with unit tests in `tests/test_ollama_guard.py`.
+- **Tracker Schema Validation Guard (`feat/tracker-schema-validation-guard`):** Added `TrackerLoadReport` and `load_json_records_safely()` in `src/study_forge/tracker_guard.py` with `STUDY_FORGE_DATA_DIR` isolation tests in `tests/test_tracker_guard.py`.
+- **CLI JSON Parity Matrix (`test/cli-json-parity-matrix`):** Added parametrized contract tests in `tests/test_cli_json_parity_matrix.py` across `plan`, `queue`, and `sessions` `--json` outputs.
+- **Test Suite & CI:** Passing `pytest` suite (0 warnings) plus `py_compile app.py` verification in GitHub Actions CI.
