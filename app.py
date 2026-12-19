@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from study_forge.pdf_export import render_merged_session_pdf_bytes
+from study_forge.pdf_export import build_merged_pdf_filename, render_merged_session_pdf_bytes
 
 from pathlib import Path
 import tempfile
