@@ -153,6 +153,7 @@ def build_parser() -> argparse.ArgumentParser:
     queue_parser = subparsers.add_parser("queue", help="Show prioritized spaced-repetition review queue")
     queue_parser.add_argument("--threshold", type=float, default=75.0, help="Target mastery percentage threshold")
     queue_parser.add_argument("--limit", type=int, default=10, help="Maximum queue items to display")
+    queue_parser.add_argument("--due-only", action="store_true", help="Only show topics currently due for review")
 
     sessions_parser = subparsers.add_parser("sessions", help="List, inspect, or delete saved study sessions")
     sessions_parser.add_argument("--list", action="store_true", help="List saved sessions")
@@ -374,6 +375,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "queue":
         items = build_review_queue(threshold=args.threshold, max_items=args.limit, settings=settings)
+        if getattr(args, "due_only", False):
+            items = [item for item in items if getattr(item, "due_now", False)]
         if not items:
             print("No topics in review queue.")
             return 0

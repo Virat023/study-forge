@@ -172,3 +172,17 @@ def test_cli_mastery_daily_goal_summary(tmp_path, monkeypatch, capsys):
     out = capsys.readouterr().out
     assert rc == 0
     assert "Streak:" in out and "0/3 attempts" in out
+
+def test_cli_queue_due_only_flag(tmp_path, monkeypatch, capsys):
+    from study_forge import cli
+    from study_forge.config import Settings
+    from study_forge.tracker import record_attempt
+
+    cfg = Settings(data_dir=tmp_path / "data")
+    monkeypatch.setenv("STUDY_FORGE_DATA_DIR", str(cfg.data_dir))
+    record_attempt("COA", 45.0, settings=cfg)
+
+    rc = cli.main(["queue", "--due-only"])
+    out = capsys.readouterr().out
+    assert rc == 0
+    assert "UPCOMING" not in out
