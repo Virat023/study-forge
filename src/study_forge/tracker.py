@@ -364,7 +364,7 @@ def compute_study_streak(
                     attempts_today += 1
             except ValueError:
                 pass
-        for entry in stats.get("history", []) or []:
+        for entry in (stats.get("history", []) if isinstance(stats, dict) else getattr(stats, "history", [])) or []:
             ts = entry.get("timestamp", "") if isinstance(entry, dict) else ""
             if isinstance(ts, str) and len(ts) >= 10:
                 try:
