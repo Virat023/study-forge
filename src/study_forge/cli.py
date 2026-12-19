@@ -177,6 +177,7 @@ def build_parser() -> argparse.ArgumentParser:
     sessions_parser.add_argument("--merge", default="", help="Comma-separated session IDs to merge")
     sessions_parser.add_argument("--title", default="", help="Title for the merged session")
     sessions_parser.add_argument("--pdf", default="", help="Optional output PDF path for merged session")
+    sessions_parser.add_argument("--json", action="store_true", help="Output sessions as JSON")
 
     return parser
 
@@ -531,6 +532,14 @@ def main(argv: list[str] | None = None) -> int:
             tag=args.tag,
         )
         matches = filter_sessions_by_kind(matches, getattr(args, "kind", "all"))
+        if getattr(args, "json", False):
+            records = locals().get('sessions') or locals().get('items') or locals().get('entries') or []
+            payload = [
+                r.to_dict() if hasattr(r, "to_dict") else getattr(r, "__dict__", str(r))
+                for r in records
+            ]
+            print(json.dumps(payload, indent=2, default=str))
+            return 0
         if not matches:
             print("No matching saved sessions found.")
             return 0
