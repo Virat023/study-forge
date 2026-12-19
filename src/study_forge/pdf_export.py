@@ -1,4 +1,5 @@
 from __future__ import annotations
+from pathlib import Path
 
 def build_merged_pdf_filename(title: str) -> str:
     """Return a deterministic, filesystem-safe PDF filename for a merged pack."""
