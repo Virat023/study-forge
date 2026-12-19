@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from study_forge.pdf_export import resolve_safe_export_path
+from study_forge.doctor import run_doctor
 from study_forge.pdf_export import build_merged_pdf_filename, render_merged_session_pdf_bytes
 
 from pathlib import Path
@@ -1053,3 +1055,10 @@ if st.button("Merge Selected Sessions", key="merge_sessions_btn"):
             mime="application/pdf",
             key="download_merged_pdf_btn",
         )
+
+def render_workspace_health_badge(data_dir):
+    """Return a compact status summary for the Streamlit sidebar/header."""
+    report = run_doctor(data_dir)
+    if report.healthy:
+        return f"Workspace OK ({report.tracker_records_count} records)"
+    return f"Workspace Degraded ({report.tracker_error or 'check tracker'})"
