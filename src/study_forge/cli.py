@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import pathlib
 
 import argparse
@@ -7,6 +8,7 @@ import json
 import sys
 from pathlib import Path
 
+from study_forge.doctor import run_doctor
 from study_forge.config import get_settings
 from study_forge.evaluation.answer_evaluator import evaluate_answer
 from study_forge.generator.flashcards import (
@@ -88,6 +90,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
+    doctor_parser = subparsers.add_parser("doctor", help="Inspect local data directory and tracker health")
+    doctor_parser.add_argument("--data-dir", default=None, help="Override StudyForge data directory")
+    doctor_parser.add_argument("--json", action="store_true", help="Emit JSON health report")
     subparsers.add_parser("health", help="Check local Ollama server connectivity")
 
     ask_parser = subparsers.add_parser("ask", help="Generate a study explanation or revision prompt")
@@ -182,11 +187,34 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _cmd_doctor(args) -> int:
+    data_dir = Path(
+        os.environ.get("STUDY_FORGE_DATA_DIR")
+        or getattr(args, "data_dir", None)
+        or (Path.cwd() / "data")
+    )
+    report = run_doctor(data_dir)
+    if getattr(args, "json", False):
+        print(json.dumps(report.to_dict(), indent=2))
+        return 0
+    status = "OK" if report.healthy else "DEGRADED"
+    print(
+        f"[{status}] data_dir={report.data_dir} writable={report.data_dir_writable} "
+        f"tracker_corrupt={report.tracker_corrupt} records={report.tracker_records_count} "
+        f"dropped={report.tracker_dropped_count}"
+    )
+    if report.tracker_error:
+        print(f"tracker_error: {report.tracker_error}")
+    return 0 if report.healthy else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     settings = get_settings()
 
+    if args.command == "doctor":
+        return _cmd_doctor(args)
     if args.command == "health":
         ok, message = check_ollama_health(settings)
         print(message)
