@@ -55,3 +55,10 @@ def test_render_merged_session_pdf_bytes_empty_inputs():
 
     pdf_bytes = render_merged_session_pdf_bytes("   ", "")
     assert pdf_bytes.startswith(b"%PDF-") and len(pdf_bytes) > 100
+
+def test_build_merged_pdf_filename():
+    from study_forge.pdf_export import build_merged_pdf_filename
+
+    assert build_merged_pdf_filename("OS & CN: Final Prep!") == "os-cn-final-prep.pdf"
+    assert build_merged_pdf_filename("   ") == "combined-revision-pack.pdf"
+    assert build_merged_pdf_filename("///") == "combined-revision-pack.pdf"
