@@ -72,3 +72,14 @@ def test_build_merged_pdf_filename_length_guard():
     stem = fname[:-4]
     assert len(stem) <= 64
     assert not stem.endswith("-")
+
+def test_resolve_safe_export_path_traversal_guard(tmp_path):
+    import pytest
+    from study_forge.pdf_export import resolve_safe_export_path
+
+    resolved = resolve_safe_export_path(tmp_path, "../nested\\report")
+    assert resolved.parent == tmp_path.resolve()
+    assert resolved.name == "report.pdf"
+
+    with pytest.raises(ValueError):
+        resolve_safe_export_path(tmp_path, "../../..")
