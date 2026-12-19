@@ -221,3 +221,14 @@ Local-first AI study and exam revision assistant built with Python 3.12, `uv`, O
 - **Local Doctor Diagnostics (`feat/cli-doctor-diagnostics`):** Added `DoctorReport` and `run_doctor()` in `src/study_forge/doctor.py` with health and corrupt-tracker tests in `tests/test_doctor.py`.
 - **Release Smoke Matrix (`test/release-smoke-matrix`):** Added cross-layer smoke tests in `tests/test_release_smoke.py` covering `tracker_guard`, `doctor`, `ollama_guard`, `pdf_export`, and `app.py` compilation.
 - **Test Suite & CI:** `88` passing `pytest` tests (0 warnings) plus `py_compile app.py` verification in GitHub Actions CI.
+---
+
+# StudyForge v1.21.0
+
+Local-first AI study and exam revision assistant built with Python 3.12, `uv`, Ollama, Pydantic, PyMuPDF, Streamlit, and `pytest`.
+
+## What's New in v1.21.0
+
+- **CLI `doctor` Subcommand (`feat/cli-doctor-subcommand`):** Wired `run_doctor()` into `src/study_forge/cli.py` with `--json` output parity and non-zero exit codes when degraded, covered by `tests/test_cli_doctor.py`.
+- **Streamlit Doctor Badge & Streak Fix (`feat/streamlit-doctor-status-badge`):** Added `render_workspace_health_badge()` and `resolve_safe_export_path` wiring in `app.py`, fixed `TopicMasteryRecord` attribute handling in `src/study_forge/tracker.py`, and added regression tests in `tests/test_app_doctor_wiring.py`.
+- **Test Suite & CI:** Passing `pytest` suite (0 warnings) plus `py_compile app.py` verification in GitHub Actions CI.
