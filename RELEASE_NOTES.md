@@ -137,3 +137,15 @@ Local-first AI study and exam revision assistant built with Python 3.12, `uv`, O
 - **Session Kind Filtering:** Added `filter_sessions_by_kind()` in `src/study_forge/sessions.py`, unit tests in `tests/test_sessions.py`, and kind filtering wiring in `app.py`.
 - **CLI Merged Session PDF Export:** Wired `sessions --merge --pdf` to `export_markdown_to_pdf()` in `src/study_forge/cli.py` with end-to-end verification in `tests/test_cli_sessions_exports.py`.
 - **Test Suite & CI:** `61` passing `pytest` tests plus `py_compile app.py` verification in GitHub Actions CI.
+---
+
+# StudyForge v1.14.0
+
+Local-first AI study and exam revision assistant built with Python 3.12, `uv`, Ollama, Pydantic, PyMuPDF, Streamlit, and `pytest`.
+
+## What's New in v1.14.0
+
+- **Weak-Topic Plan Limit (`feat/weak-topic-queue-limit-flag`):** Added optional `--limit` to `study-forge plan` in `src/study_forge/cli.py` and CLI test coverage in `tests/test_cli.py`.
+- **CLI Session Kind Filtering (`feat/cli-sessions-kind-filter`):** Wired `filter_sessions_by_kind()` into the `sessions` listing path in `src/study_forge/cli.py` with tests in `tests/test_cli_sessions_exports.py`.
+- **Streamlit Merged Session PDF Download (`feat/streamlit-merged-pdf-download`):** Added `render_merged_session_pdf_bytes()` in `src/study_forge/pdf_export.py`, **Download Merged PDF** button in `app.py`, and unit tests in `tests/test_pdf_export.py`.
+- **Test Suite & CI:** `63` passing `pytest` tests plus `py_compile app.py` verification in GitHub Actions CI.
