@@ -290,3 +290,10 @@ def format_merged_session_filename(title: str) -> str:
         cleaned = cleaned.replace('--', '-')
     slug = cleaned.strip('-') or 'merged-session'
     return f"{slug}.md"
+
+def filter_sessions_by_kind(sessions: list, kind: str = "all") -> list:
+    """Filter saved sessions by kind (case-insensitive); returns all when kind is all or blank."""
+    normalized = (kind or "all").strip().lower()
+    if not normalized or normalized == "all":
+        return list(sessions)
+    return [s for s in sessions if (getattr(s, "kind", "") or "").strip().lower() == normalized]

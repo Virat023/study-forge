@@ -82,3 +82,9 @@ def test_format_merged_session_filename():
 
     assert format_merged_session_filename("OS Midterm Pack!") == "os-midterm-pack.md"
     assert format_merged_session_filename("   ") == "merged-session.md"
+
+def test_filter_sessions_by_kind():
+    from study_forge.sessions import StudySession, filter_sessions_by_kind
+    items = [StudySession(session_id="1", topic="A", kind="summary"), StudySession(session_id="2", topic="B", kind="merged")]
+    assert len(filter_sessions_by_kind(items, "all")) == 2
+    assert [s.session_id for s in filter_sessions_by_kind(items, "merged")] == ["2"]

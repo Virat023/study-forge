@@ -164,3 +164,11 @@ def test_cli_evaluate_with_scoped_file_and_record(tmp_path: Path, monkeypatch, c
     records = load_mastery(settings=test_settings)
     assert "Deadlocks" in records
     assert records["Deadlocks"].last_score == 85.0
+
+def test_cli_mastery_daily_goal_summary(tmp_path, monkeypatch, capsys):
+    from study_forge import cli
+    monkeypatch.setenv("STUDY_FORGE_DATA_DIR", str(tmp_path / "data"))
+    rc = cli.main(["mastery", "--daily-goal", "3"])
+    out = capsys.readouterr().out
+    assert rc == 0
+    assert "Streak:" in out and "0/3 attempts" in out
