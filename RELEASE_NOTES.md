@@ -209,3 +209,15 @@ Local-first AI study and exam revision assistant built with Python 3.12, `uv`, O
 - **Tracker Schema Validation Guard (`feat/tracker-schema-validation-guard`):** Added `TrackerLoadReport` and `load_json_records_safely()` in `src/study_forge/tracker_guard.py` with `STUDY_FORGE_DATA_DIR` isolation tests in `tests/test_tracker_guard.py`.
 - **CLI JSON Parity Matrix (`test/cli-json-parity-matrix`):** Added parametrized contract tests in `tests/test_cli_json_parity_matrix.py` across `plan`, `queue`, and `sessions` `--json` outputs.
 - **Test Suite & CI:** Passing `pytest` suite (0 warnings) plus `py_compile app.py` verification in GitHub Actions CI.
+---
+
+# StudyForge v1.20.0
+
+Local-first AI study and exam revision assistant built with Python 3.12, `uv`, Ollama, Pydantic, PyMuPDF, Streamlit, and `pytest`.
+
+## What's New in v1.20.0
+
+- **Export Path Traversal Guard (`fix/export-path-traversal-guard`):** Added `resolve_safe_export_path()` in `src/study_forge/pdf_export.py` with traversal and backslash boundary tests in `tests/test_pdf_export.py`.
+- **Local Doctor Diagnostics (`feat/cli-doctor-diagnostics`):** Added `DoctorReport` and `run_doctor()` in `src/study_forge/doctor.py` with health and corrupt-tracker tests in `tests/test_doctor.py`.
+- **Release Smoke Matrix (`test/release-smoke-matrix`):** Added cross-layer smoke tests in `tests/test_release_smoke.py` covering `tracker_guard`, `doctor`, `ollama_guard`, `pdf_export`, and `app.py` compilation.
+- **Test Suite & CI:** `88` passing `pytest` tests (0 warnings) plus `py_compile app.py` verification in GitHub Actions CI.
