@@ -107,6 +107,7 @@ def build_parser() -> argparse.ArgumentParser:
     restore_parser.add_argument("--dry-run", action="store_true", help="Preview newest backup without modifying files")
     restore_parser.add_argument("--no-validate", action="store_true", help="Skip JSON validation on backup before restore")
     restore_parser.add_argument("--backup-current", action="store_true", help="Snapshot existing target file before overwriting")
+    restore_parser.add_argument("--no-schema-check", action="store_true", help="Allow restoring JSON backups that are not a list of objects")
     restore_parser.add_argument("--json", action="store_true", help="Emit JSON result")
     backups_parser = subparsers.add_parser("backups", help="List available .bak tracker snapshots")
     backups_parser.add_argument("--target", default="attempts.json", help="Target tracker filename inside data dir")
@@ -345,9 +346,16 @@ def _cmd_restore(args) -> int:
 
             if not getattr(args, "no_validate", False):
                 try:
-                    json.loads(source_backup.read_text(encoding="utf-8"))
+                    parsed_backup = json.loads(source_backup.read_text(encoding="utf-8"))
                 except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
                     raise ValueError(f"Backup snapshot failed JSON validation: {source_backup.name}") from exc
+                if not getattr(args, "no_schema_check", False) and (
+                    not isinstance(parsed_backup, list)
+                    or any(not isinstance(item, dict) for item in parsed_backup)
+                ):
+                    raise ValueError(
+                        f"Backup snapshot failed schema validation (expected list of objects): {source_backup.name}"
+                    )
             tmp_dest = data_dir / f".{target_name}.restore.tmp"
             shutil.copy2(source_backup, tmp_dest)
             os.replace(tmp_dest, target_path)
@@ -357,6 +365,7 @@ def _cmd_restore(args) -> int:
                 data_dir,
                 target_name=target_name,
                 validate_json=not getattr(args, "no_validate", False),
+                require_list=not getattr(args, "no_schema_check", False),
             )
     except ValueError as exc:
         if getattr(args, "json", False):

@@ -67,3 +67,21 @@ def test_cli_restore_backup_current_saves_previous(tmp_path, monkeypatch, capsys
     assert payload["restored"] is True
     assert payload["previous_backup"] is not None
     assert target.read_text(encoding="utf-8") == '[{"topic": "Backup", "score": 95.0}]'
+
+def test_cli_restore_no_schema_check_opt_out(tmp_path, monkeypatch, capsys):
+    data_dir = tmp_path / "data"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("STUDY_FORGE_DATA_DIR", str(data_dir))
+
+    bak = data_dir / "attempts.json.20261220T000001Z.bak"
+    bak.write_text('{"legacy": true}', encoding="utf-8")
+
+    rc_rejected = cli.main(["restore", "--json"])
+    assert rc_rejected == 2
+    assert json.loads(capsys.readouterr().out)["restored"] is False
+
+    rc_ok = cli.main(["restore", "--no-schema-check", "--json"])
+    payload = json.loads(capsys.readouterr().out)
+    assert rc_ok == 0
+    assert payload["restored"] is True
+    assert (data_dir / "attempts.json").read_text(encoding="utf-8") == '{"legacy": true}'
