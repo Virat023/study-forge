@@ -256,3 +256,15 @@ Local-first AI study and exam revision assistant built with Python 3.12, `uv`, O
 - **CLI Export Path Preview (`feat/cli-export-path-check`):** Added the `export-check` subcommand in `src/study_forge/cli.py` (with `--json` support) to dry-run `prepare_export_destination()` and confirm sanitized `.pdf` paths remain inside the export root, tested in `tests/test_cli_export.py`.
 - **Line-Ending Normalization & Smoke Matrix (`chore/repo-eol-and-smoke-v123`):** Added `.gitattributes` LF/CRLF rules and extended `tests/test_release_smoke.py` with `test_v123_backup_retention_and_export_smoke`.
 - **Test Suite & CI:** `101` passing `pytest` tests (0 warnings) plus `py_compile app.py` verification in GitHub Actions CI.
+---
+
+# StudyForge v1.24.0
+
+Local-first AI study and exam revision assistant built with Python 3.12, `uv`, Ollama, Pydantic, PyMuPDF, Streamlit, and `pytest`.
+
+## What's New in v1.24.0
+
+- **Automated Retention Pruning in `doctor` (`feat/doctor-keep-backups-flag`):** Added `--keep-backups <int>` (validated `>= 0`) to `src/study_forge/cli.py` wired to `prune_tracker_backups()`, reporting `pruned_backups` in both text and `--json` output, tested in `tests/test_cli_doctor.py`.
+- **Collision & Sanitization Metadata in `export-check` (`feat/export-check-overwrite-guard`):** Extended `_cmd_export_check()` in `src/study_forge/cli.py` to report `exists` and `sanitized` flags in both `--json` and text output, tested in `tests/test_cli_export.py`.
+- **Release Gate & Smoke Matrix (`ci/verify-release-notes-and-eol`):** Added `test_v124_doctor_prune_and_export_matrix` in `tests/test_release_smoke.py` covering `doctor --quarantine --keep-backups`, `export-check --json`, `RELEASE_NOTES.md`, and `.gitattributes`.
+- **Test Suite & CI:** `105` passing `pytest` tests (0 warnings) plus `py_compile app.py` verification in GitHub Actions CI.
