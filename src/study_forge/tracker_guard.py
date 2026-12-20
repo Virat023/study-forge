@@ -85,3 +85,23 @@ def quarantine_corrupt_tracker(path: Path) -> Path | None:
     candidate.write_bytes(target.read_bytes())
     return candidate
 
+def prune_tracker_backups(data_dir: Path, keep: int = 5) -> list[Path]:
+    """Delete oldest *.bak tracker snapshots in data_dir, keeping the newest `keep` files."""
+    if keep < 0:
+        raise ValueError("keep must be >= 0")
+
+    target_dir = Path(data_dir)
+    if not target_dir.exists() or not target_dir.is_dir():
+        return []
+
+    backups = sorted(
+        (p for p in target_dir.glob("*.bak") if p.is_file()),
+        key=lambda p: (p.stat().st_mtime, p.name),
+        reverse=True,
+    )
+    removed: list[Path] = []
+    for old_backup in backups[keep:]:
+        old_backup.unlink()
+        removed.append(old_backup)
+    return removed
+
