@@ -113,6 +113,11 @@ def build_parser() -> argparse.ArgumentParser:
     backups_parser.add_argument("--target", default="attempts.json", help="Target tracker filename inside data dir")
     backups_parser.add_argument("--limit", type=int, default=None, help="Maximum number of newest snapshots to show")
     backups_parser.add_argument("--json", action="store_true", help="Emit JSON result")
+    prune_parser = subparsers.add_parser("prune-backups", help="Prune old .bak tracker snapshots")
+    prune_parser.add_argument("--target", default="attempts.json", help="Target tracker filename inside data dir")
+    prune_parser.add_argument("--keep", type=int, default=5, help="Number of newest backups to retain")
+    prune_parser.add_argument("--dry-run", action="store_true", help="Preview backups that would be pruned without deleting")
+    prune_parser.add_argument("--json", action="store_true", help="Emit JSON result")
     subparsers.add_parser("health", help="Check local Ollama server connectivity")
 
     ask_parser = subparsers.add_parser("ask", help="Generate a study explanation or revision prompt")
@@ -286,6 +291,55 @@ def _cmd_export_check(args) -> int:
     return 0
 
 
+def _cmd_prune_backups(args) -> int:
+    data_dir = Path(os.environ.get("STUDY_FORGE_DATA_DIR", "data"))
+    target_name = args.target
+    keep = max(0, int(args.keep))
+    snapshots = list_tracker_backups(data_dir, target_name=target_name)
+    candidates = snapshots[keep:] if keep > 0 else snapshots
+
+    if getattr(args, "dry_run", False):
+        pruned = [str(p) for p in candidates]
+        if getattr(args, "json", False):
+            print(
+                json.dumps(
+                    {
+                        "dry_run": True,
+                        "target": target_name,
+                        "keep": keep,
+                        "count": len(pruned),
+                        "pruned": pruned,
+                    },
+                    indent=2,
+                )
+            )
+        else:
+            print(f"[DRY-RUN] Would prune {len(pruned)} backup(s) for {target_name}")
+        return 0
+
+    try:
+        pruned_paths = prune_tracker_backups(data_dir, keep=keep)
+    except TypeError:
+        pruned_paths = prune_tracker_backups(data_dir, keep_backups=keep)
+    pruned = [str(p) for p in pruned_paths]
+    if getattr(args, "json", False):
+        print(
+            json.dumps(
+                {
+                    "dry_run": False,
+                    "target": target_name,
+                    "keep": keep,
+                    "count": len(pruned),
+                    "pruned": pruned,
+                },
+                indent=2,
+            )
+        )
+    else:
+        print(f"[OK] Pruned {len(pruned)} backup(s) for {target_name}")
+    return 0
+
+
 def _cmd_backups(args) -> int:
     data_dir = Path(os.environ.get("STUDY_FORGE_DATA_DIR", "data"))
     target_name = args.target
@@ -404,6 +458,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     settings = get_settings()
 
+    if args.command == "prune-backups":
+        return _cmd_prune_backups(args)
     if args.command == "backups":
         return _cmd_backups(args)
     if args.command == "restore":
