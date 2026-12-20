@@ -65,3 +65,37 @@ def test_cli_doctor_quarantine_skips_healthy_tracker(tmp_path, monkeypatch, caps
     assert payload["healthy"] is True
     assert payload["quarantine_backup"] is None
     assert list(data_dir.glob("*.bak")) == []
+
+def test_cli_doctor_keep_backups_prunes_oldest(tmp_path, monkeypatch, capsys):
+    import os
+
+    data_dir = tmp_path / "data"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("STUDY_FORGE_DATA_DIR", str(data_dir))
+    (data_dir / "attempts.json").write_text(json.dumps([{"topic": "OS", "score": 90.0}]), encoding="utf-8")
+
+    created = []
+    for i in range(4):
+        bak = data_dir / f"attempts.json.20261220T00000{i}Z.bak"
+        bak.write_text(f"bak-{i}", encoding="utf-8")
+        os.utime(bak, (3000 + i, 3000 + i))
+        created.append(bak)
+
+    rc = cli.main(["doctor", "--json", "--keep-backups", "2"])
+    captured = capsys.readouterr()
+    assert rc == 0
+    payload = json.loads(captured.out)
+    assert len(payload["pruned_backups"]) == 2
+    assert len(list(data_dir.glob("*.bak"))) == 2
+    assert created[2].exists() and created[3].exists()
+
+
+def test_cli_doctor_keep_backups_rejects_negative(tmp_path, monkeypatch, capsys):
+    data_dir = tmp_path / "data"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("STUDY_FORGE_DATA_DIR", str(data_dir))
+
+    rc = cli.main(["doctor", "--keep-backups", "-1"])
+    captured = capsys.readouterr()
+    assert rc == 2
+    assert "--keep-backups must be >= 0" in captured.out
