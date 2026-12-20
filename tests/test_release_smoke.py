@@ -68,3 +68,27 @@ def test_v122_streak_and_quarantine_matrix(tmp_path, monkeypatch, capsys):
     dest = prepare_export_destination(tmp_path / "exports", "../Deadlocks Pack")
     assert dest.parent == (tmp_path / "exports").resolve()
     assert dest.suffix == ".pdf"
+
+def test_v123_backup_retention_and_export_smoke(tmp_path):
+    import os
+    from study_forge.pdf_export import prepare_export_destination
+    from study_forge.tracker_guard import prune_tracker_backups, quarantine_corrupt_tracker
+
+    data_dir = tmp_path / "data"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    tracker = data_dir / "attempts.json"
+
+    for i in range(4):
+        tracker.write_text(f"{{corrupt-{i}", encoding="utf-8")
+        snap = quarantine_corrupt_tracker(tracker)
+        assert snap is not None
+        os.utime(snap, (2000 + i, 2000 + i))
+
+    removed = prune_tracker_backups(data_dir, keep=2)
+    assert len(removed) == 2
+    assert len(list(data_dir.glob("*.bak"))) == 2
+
+    dest = prepare_export_destination(tmp_path / "exports", "../v1.23.0 Summary")
+    assert dest.parent == (tmp_path / "exports").resolve()
+    assert dest.suffix == ".pdf"
+
