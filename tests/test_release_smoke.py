@@ -172,3 +172,37 @@ def test_v125_full_recovery_lifecycle_smoke(tmp_path, monkeypatch, capsys):
     assert rc_ok == 0
     assert ok_payload["healthy"] is True
 
+def test_v126_restore_cli_and_validation_smoke(tmp_path, monkeypatch, capsys):
+    import json
+    from study_forge import cli
+
+    data_dir = tmp_path / "data"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("STUDY_FORGE_DATA_DIR", str(data_dir))
+
+    bad_bak = data_dir / "attempts.json.20261220T000001Z.bak"
+    bad_bak.write_text("{corrupt", encoding="utf-8")
+    rc_bad = cli.main(["restore", "--json"])
+    assert rc_bad == 2
+    assert json.loads(capsys.readouterr().out)["restored"] is False
+
+    good_bak = data_dir / "attempts.json.20261220T000002Z.bak"
+    good_bak.write_text('[{"topic": "CN", "score": 91.0}]', encoding="utf-8")
+
+    rc_dry = cli.main(["restore", "--dry-run", "--json"])
+    dry_payload = json.loads(capsys.readouterr().out)
+    assert rc_dry == 0
+    assert dry_payload["found"] is True
+
+    rc_ok = cli.main(["restore", "--json"])
+    ok_payload = json.loads(capsys.readouterr().out)
+    assert rc_ok == 0
+    assert ok_payload["restored"] is True
+
+    rc_doc = cli.main(["doctor", "--json", "--strict"])
+    assert rc_doc == 0
+    assert json.loads(capsys.readouterr().out)["healthy"] is True
+
+    notes = pathlib.Path("RELEASE_NOTES.md").read_text(encoding="utf-8")
+    assert "# StudyForge v1.25.0" in notes
+
