@@ -10,7 +10,7 @@ from pathlib import Path
 
 from study_forge.doctor import run_doctor
 from study_forge.pdf_export import prepare_export_destination
-from study_forge.tracker_guard import prune_tracker_backups, quarantine_corrupt_tracker, restore_latest_backup
+from study_forge.tracker_guard import list_tracker_backups, prune_tracker_backups, quarantine_corrupt_tracker, restore_latest_backup
 from study_forge.config import get_settings
 from study_forge.evaluation.answer_evaluator import evaluate_answer
 from study_forge.generator.flashcards import (
@@ -283,11 +283,7 @@ def _cmd_export_check(args) -> int:
 def _cmd_restore(args) -> int:
     data_dir = Path(os.environ.get("STUDY_FORGE_DATA_DIR", "data"))
     target_name = args.target
-    candidates = sorted(
-        (p for p in data_dir.glob(f"{target_name}.*.bak") if p.is_file()),
-        key=lambda p: (p.stat().st_mtime, p.name),
-        reverse=True,
-    )
+    candidates = list_tracker_backups(data_dir, target_name=target_name)
     latest = candidates[0] if candidates else None
 
     if getattr(args, "dry_run", False):
