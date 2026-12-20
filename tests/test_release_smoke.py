@@ -92,3 +92,36 @@ def test_v123_backup_retention_and_export_smoke(tmp_path):
     assert dest.parent == (tmp_path / "exports").resolve()
     assert dest.suffix == ".pdf"
 
+def test_v124_doctor_prune_and_export_matrix(tmp_path, monkeypatch, capsys):
+    import json
+    import os
+    from study_forge import cli
+
+    data_dir = tmp_path / "data"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("STUDY_FORGE_DATA_DIR", str(data_dir))
+    (data_dir / "attempts.json").write_text("{bad-json", encoding="utf-8")
+
+    for i in range(3):
+        bak = data_dir / f"attempts.json.20261220T00000{i}Z.bak"
+        bak.write_text(f"old-{i}", encoding="utf-8")
+        os.utime(bak, (4000 + i, 4000 + i))
+
+    rc_doc = cli.main(["doctor", "--json", "--quarantine", "--keep-backups", "2"])
+    doc_payload = json.loads(capsys.readouterr().out)
+    assert rc_doc == 0
+    assert doc_payload["tracker_corrupt"] is True
+    assert doc_payload["quarantine_backup"] is not None
+    assert len(doc_payload["pruned_backups"]) == 2
+
+    out_dir = tmp_path / "exports"
+    rc_exp = cli.main(["export-check", "../OS Pack", "--out-dir", str(out_dir), "--json"])
+    exp_payload = json.loads(capsys.readouterr().out)
+    assert rc_exp == 0
+    assert exp_payload["sanitized"] is True
+    assert exp_payload["exists"] is False
+
+    notes = pathlib.Path("RELEASE_NOTES.md").read_text(encoding="utf-8")
+    assert "# StudyForge v1.23.0" in notes
+    assert pathlib.Path(".gitattributes").exists()
+
