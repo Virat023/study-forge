@@ -294,6 +294,19 @@ Local-first AI study and exam revision assistant built with Python 3.12, `uv`, O
 - **Test Suite & CI:** `113` passing `pytest` tests (0 warnings) plus `py_compile app.py` verification in GitHub Actions CI.
 ---
 
+# StudyForge v1.27.0
+
+Local-first AI study and exam revision assistant built with Python 3.12, `uv`, Ollama, Pydantic, PyMuPDF, Streamlit, and `pytest`.
+
+## What's New in v1.27.0
+
+- **Centralized Backup Discovery (`feat/tracker-list-backups-helper`):** Added `list_tracker_backups()` in `src/study_forge/tracker_guard.py` and reused it across `restore_latest_backup()` and `_cmd_restore()` in `src/study_forge/cli.py`, tested in `tests/test_tracker_guard.py`.
+- **Pre-Restore Snapshot Flag (`feat/restore-backup-current-flag`):** Added `--backup-current` to `study-forge restore` in `src/study_forge/cli.py` to snapshot an existing tracker file before overwriting and report `previous_backup` in `--json` and text output, tested in `tests/test_cli_restore.py`.
+- **Restore Safety & Release Notes Matrix (`test/v127-restore-safety-and-notes-matrix`):** Added `test_v127_restore_safety_and_notes_smoke` in `tests/test_release_smoke.py` covering `list_tracker_backups()`, `restore --backup-current --json`, `doctor --json --strict`, and `RELEASE_NOTES.md` parity.
+- **Test Suite & CI:** `116` passing `pytest` tests (0 warnings) plus `py_compile app.py` verification in GitHub Actions CI.
+
+---
+
 # StudyForge v1.28.0
 
 Local-first AI study and exam revision assistant built with Python 3.12, `uv`, Ollama, Pydantic, PyMuPDF, Streamlit, and `pytest`.
