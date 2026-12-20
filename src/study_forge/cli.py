@@ -108,6 +108,10 @@ def build_parser() -> argparse.ArgumentParser:
     restore_parser.add_argument("--no-validate", action="store_true", help="Skip JSON validation on backup before restore")
     restore_parser.add_argument("--backup-current", action="store_true", help="Snapshot existing target file before overwriting")
     restore_parser.add_argument("--json", action="store_true", help="Emit JSON result")
+    backups_parser = subparsers.add_parser("backups", help="List available .bak tracker snapshots")
+    backups_parser.add_argument("--target", default="attempts.json", help="Target tracker filename inside data dir")
+    backups_parser.add_argument("--limit", type=int, default=None, help="Maximum number of newest snapshots to show")
+    backups_parser.add_argument("--json", action="store_true", help="Emit JSON result")
     subparsers.add_parser("health", help="Check local Ollama server connectivity")
 
     ask_parser = subparsers.add_parser("ask", help="Generate a study explanation or revision prompt")
@@ -281,6 +285,34 @@ def _cmd_export_check(args) -> int:
     return 0
 
 
+def _cmd_backups(args) -> int:
+    data_dir = Path(os.environ.get("STUDY_FORGE_DATA_DIR", "data"))
+    target_name = args.target
+    snapshots = list_tracker_backups(data_dir, target_name=target_name)
+    if args.limit is not None and args.limit >= 0:
+        snapshots = snapshots[: args.limit]
+
+    entries = [
+        {
+            "path": str(p),
+            "name": p.name,
+            "size_bytes": p.stat().st_size,
+            "mtime": p.stat().st_mtime,
+        }
+        for p in snapshots
+    ]
+
+    if getattr(args, "json", False):
+        print(json.dumps({"target": target_name, "count": len(entries), "backups": entries}, indent=2))
+    else:
+        if not entries:
+            print(f"[EMPTY] No .bak snapshots found for {target_name}")
+        else:
+            for item in entries:
+                print(f"{item['name']} ({item['size_bytes']} bytes)")
+    return 0
+
+
 def _cmd_restore(args) -> int:
     data_dir = Path(os.environ.get("STUDY_FORGE_DATA_DIR", "data"))
     target_name = args.target
@@ -363,6 +395,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     settings = get_settings()
 
+    if args.command == "backups":
+        return _cmd_backups(args)
     if args.command == "restore":
         return _cmd_restore(args)
     if args.command == "export-check":
