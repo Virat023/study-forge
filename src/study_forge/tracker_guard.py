@@ -105,7 +105,11 @@ def prune_tracker_backups(data_dir: Path, keep: int = 5) -> list[Path]:
         removed.append(old_backup)
     return removed
 
-def restore_latest_backup(data_dir: Path, target_name: str = "attempts.json") -> Path | None:
+def restore_latest_backup(
+    data_dir: Path,
+    target_name: str = "attempts.json",
+    validate_json: bool = True,
+) -> Path | None:
     """Restore the newest *.bak tracker snapshot into data_dir/target_name atomically.
 
     Returns the backup Path that was restored, or None if no matching backup exists.
@@ -126,9 +130,16 @@ def restore_latest_backup(data_dir: Path, target_name: str = "attempts.json") ->
         return None
 
     latest = backups[0]
+    if validate_json:
+        import json
+
+        try:
+            json.loads(latest.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ValueError(f"Backup snapshot failed JSON validation: {latest.name}") from exc
+
     dest = target_dir / target_name
     tmp_dest = target_dir / f".{target_name}.restore.tmp"
     shutil.copy2(latest, tmp_dest)
     os.replace(tmp_dest, dest)
     return latest
-

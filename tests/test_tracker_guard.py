@@ -117,3 +117,18 @@ def test_restore_latest_backup_returns_none_when_empty(tmp_path):
     data_dir.mkdir(parents=True, exist_ok=True)
     assert restore_latest_backup(data_dir) is None
 
+def test_restore_latest_backup_rejects_corrupt_json(tmp_path):
+    import pytest
+    from study_forge.tracker_guard import restore_latest_backup
+
+    data_dir = tmp_path / "data"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    bad_bak = data_dir / "attempts.json.20261220T000001Z.bak"
+    bad_bak.write_text("{not-valid-json", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="JSON validation"):
+        restore_latest_backup(data_dir)
+
+    restored_from = restore_latest_backup(data_dir, validate_json=False)
+    assert restored_from == bad_bak
+    assert (data_dir / "attempts.json").read_text(encoding="utf-8") == "{not-valid-json"
