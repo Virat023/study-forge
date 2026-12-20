@@ -84,3 +84,36 @@ def test_prune_tracker_backups_keeps_newest(tmp_path):
     assert created[3].exists()
     assert attempts.exists()
 
+def test_restore_latest_backup_restores_newest(tmp_path):
+    import os
+    from study_forge.tracker_guard import restore_latest_backup
+
+    data_dir = tmp_path / "data"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    target = data_dir / "attempts.json"
+    target.write_text("{corrupt", encoding="utf-8")
+
+    old_bak = data_dir / "attempts.json.20261220T000001Z.bak"
+    old_bak.write_text('[{"topic": "Old", "score": 50.0}]', encoding="utf-8")
+    os.utime(old_bak, (1000, 1000))
+
+    new_bak = data_dir / "attempts.json.20261220T000002Z.bak"
+    new_bak.write_text('[{"topic": "OS", "score": 95.0}]', encoding="utf-8")
+    os.utime(new_bak, (2000, 2000))
+
+    unrelated = data_dir / "notes.txt"
+    unrelated.write_text("keep me", encoding="utf-8")
+
+    restored_from = restore_latest_backup(data_dir)
+    assert restored_from == new_bak
+    assert target.read_text(encoding="utf-8") == '[{"topic": "OS", "score": 95.0}]'
+    assert unrelated.read_text(encoding="utf-8") == "keep me"
+
+
+def test_restore_latest_backup_returns_none_when_empty(tmp_path):
+    from study_forge.tracker_guard import restore_latest_backup
+
+    data_dir = tmp_path / "empty_data"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    assert restore_latest_backup(data_dir) is None
+
