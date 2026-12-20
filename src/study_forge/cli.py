@@ -244,6 +244,9 @@ def _cmd_doctor(args) -> int:
 def _cmd_export_check(args) -> int:
     base_dir = Path(args.out_dir)
     resolved = prepare_export_destination(base_dir, args.topic)
+    exists = resolved.exists()
+    raw_stem = args.topic[:-4] if args.topic.lower().endswith(".pdf") else args.topic
+    sanitized = resolved.stem != raw_stem
     if getattr(args, "json", False):
         print(
             json.dumps(
@@ -252,12 +255,20 @@ def _cmd_export_check(args) -> int:
                     "base_dir": str(base_dir.resolve()),
                     "resolved_path": str(resolved),
                     "filename": resolved.name,
+                    "exists": exists,
+                    "sanitized": sanitized,
                 },
                 indent=2,
             )
         )
         return 0
-    print(f"[OK] {resolved}")
+    flags = []
+    if exists:
+        flags.append("exists")
+    if sanitized:
+        flags.append("sanitized")
+    suffix = f" ({', '.join(flags)})" if flags else ""
+    print(f"[OK] {resolved}{suffix}")
     return 0
 
 
