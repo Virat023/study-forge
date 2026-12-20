@@ -106,6 +106,7 @@ def build_parser() -> argparse.ArgumentParser:
     restore_parser.add_argument("--target", default="attempts.json", help="Target tracker filename inside data dir")
     restore_parser.add_argument("--dry-run", action="store_true", help="Preview newest backup without modifying files")
     restore_parser.add_argument("--no-validate", action="store_true", help="Skip JSON validation on backup before restore")
+    restore_parser.add_argument("--backup-current", action="store_true", help="Snapshot existing target file before overwriting")
     restore_parser.add_argument("--json", action="store_true", help="Emit JSON result")
     subparsers.add_parser("health", help="Check local Ollama server connectivity")
 
@@ -299,12 +300,32 @@ def _cmd_restore(args) -> int:
             print(f"[DRY-RUN] target={target_name} backup={latest}")
         return 0 if latest else 1
 
+    previous_backup: str | None = None
+    target_path = data_dir / target_name
+    source_backup = latest
+    if getattr(args, "backup_current", False) and target_path.exists() and target_path.is_file():
+        snap = quarantine_corrupt_tracker(target_path)
+        previous_backup = str(snap) if snap is not None else None
+
     try:
-        restored = restore_latest_backup(
-            data_dir,
-            target_name=target_name,
-            validate_json=not getattr(args, "no_validate", False),
-        )
+        if source_backup is not None and previous_backup is not None:
+            import shutil
+
+            if not getattr(args, "no_validate", False):
+                try:
+                    json.loads(source_backup.read_text(encoding="utf-8"))
+                except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+                    raise ValueError(f"Backup snapshot failed JSON validation: {source_backup.name}") from exc
+            tmp_dest = data_dir / f".{target_name}.restore.tmp"
+            shutil.copy2(source_backup, tmp_dest)
+            os.replace(tmp_dest, target_path)
+            restored = source_backup
+        else:
+            restored = restore_latest_backup(
+                data_dir,
+                target_name=target_name,
+                validate_json=not getattr(args, "no_validate", False),
+            )
     except ValueError as exc:
         if getattr(args, "json", False):
             print(json.dumps({"restored": False, "target": target_name, "error": str(exc)}, indent=2))
@@ -326,12 +347,14 @@ def _cmd_restore(args) -> int:
                     "restored": True,
                     "target": str(data_dir / target_name),
                     "backup": str(restored),
+                    "previous_backup": previous_backup,
                 },
                 indent=2,
             )
         )
     else:
-        print(f"[OK] Restored {target_name} from {restored}")
+        suffix = f" (saved previous to {previous_backup})" if previous_backup else ""
+        print(f"[OK] Restored {target_name} from {restored}{suffix}")
     return 0
 
 
