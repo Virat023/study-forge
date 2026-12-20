@@ -292,3 +292,15 @@ Local-first AI study and exam revision assistant built with Python 3.12, `uv`, O
 - **`restore` CLI Subcommand (`feat/cli-restore-backup-command`):** Added `study-forge restore` in `src/study_forge/cli.py` with `--target`, `--dry-run`, `--no-validate`, and `--json`, tested in `tests/test_cli_restore.py`.
 - **Restore CLI & Release Notes Matrix (`test/v126-restore-cli-and-notes-matrix`):** Added `test_v126_restore_cli_and_validation_smoke` in `tests/test_release_smoke.py` covering invalid-JSON rejection (`rc == 2`), dry-run preview, atomic restore, `doctor --json --strict`, and `RELEASE_NOTES.md` parity.
 - **Test Suite & CI:** `113` passing `pytest` tests (0 warnings) plus `py_compile app.py` verification in GitHub Actions CI.
+---
+
+# StudyForge v1.28.0
+
+Local-first AI study and exam revision assistant built with Python 3.12, `uv`, Ollama, Pydantic, PyMuPDF, Streamlit, and `pytest`.
+
+## What's New in v1.28.0
+
+- **Tracker Schema Validation (`feat/tracker-restore-schema-check`):** Added `require_list: bool = True` to `restore_latest_backup()` in `src/study_forge/tracker_guard.py` to reject non-list or non-object JSON backups before atomic replacement unless opted out, tested in `tests/test_tracker_guard.py`.
+- **`backups` CLI Subcommand (`feat/cli-backups-list-command`):** Added `study-forge backups` in `src/study_forge/cli.py` with `--target`, `--limit`, and `--json`, tested in `tests/test_cli_backups.py`.
+- **Backups CLI & Schema Matrix (`test/v128-backups-cli-and-notes-matrix`):** Added `test_v128_backups_cli_and_schema_smoke` in `tests/test_release_smoke.py` covering non-list schema rejection (`rc == 2`), `backups --limit 1 --json`, `restore --backup-current --json`, `doctor --json --strict`, and `RELEASE_NOTES.md` parity.
+- **Test Suite & CI:** `119` passing `pytest` tests (0 warnings) plus `py_compile app.py` verification in GitHub Actions CI.
