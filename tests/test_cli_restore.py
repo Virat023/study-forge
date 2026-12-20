@@ -1,4 +1,4 @@
-﻿import json
+import json
 
 from study_forge import cli
 
@@ -41,3 +41,29 @@ def test_cli_restore_missing_and_invalid_json(tmp_path, monkeypatch, capsys):
     bad_payload = json.loads(capsys.readouterr().out)
     assert rc_bad == 2
     assert bad_payload["restored"] is False
+
+def test_cli_restore_backup_current_saves_previous(tmp_path, monkeypatch, capsys):
+    import os
+
+    data_dir = tmp_path / "data"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("STUDY_FORGE_DATA_DIR", str(data_dir))
+
+    target = data_dir / "attempts.json"
+    target.write_text('[{"topic": "Current", "score": 50.0}]', encoding="utf-8")
+
+    bak = data_dir / "attempts.json.20261220T000001Z.bak"
+    bak.write_text('[{"topic": "Backup", "score": 95.0}]', encoding="utf-8")
+    os.utime(bak, (1000, 1000))
+
+    rc_dry = cli.main(["restore", "--backup-current", "--dry-run", "--json"])
+    assert rc_dry == 0
+    assert json.loads(capsys.readouterr().out)["found"] is True
+    assert len(list(data_dir.glob("*.bak"))) == 1
+
+    rc_ok = cli.main(["restore", "--backup-current", "--json"])
+    payload = json.loads(capsys.readouterr().out)
+    assert rc_ok == 0
+    assert payload["restored"] is True
+    assert payload["previous_backup"] is not None
+    assert target.read_text(encoding="utf-8") == '[{"topic": "Backup", "score": 95.0}]'
