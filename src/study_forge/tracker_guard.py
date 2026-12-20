@@ -122,6 +122,7 @@ def restore_latest_backup(
     data_dir: Path,
     target_name: str = "attempts.json",
     validate_json: bool = True,
+    require_list: bool = True,
 ) -> Path | None:
     """Restore the newest *.bak tracker snapshot into data_dir/target_name atomically.
 
@@ -140,9 +141,14 @@ def restore_latest_backup(
         import json
 
         try:
-            json.loads(latest.read_text(encoding="utf-8"))
+            parsed = json.loads(latest.read_text(encoding="utf-8"))
         except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise ValueError(f"Backup snapshot failed JSON validation: {latest.name}") from exc
+        if require_list and (
+            not isinstance(parsed, list)
+            or any(not isinstance(item, dict) for item in parsed)
+        ):
+            raise ValueError(f"Backup snapshot failed schema validation (expected list of objects): {latest.name}")
 
     dest = target_dir / target_name
     tmp_dest = target_dir / f".{target_name}.restore.tmp"
