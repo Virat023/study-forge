@@ -244,3 +244,15 @@ Local-first AI study and exam revision assistant built with Python 3.12, `uv`, O
 - **Safe Export Destination Helper (`feat/pdf-export-safe-write-guard`):** Added `prepare_export_destination()` in `src/study_forge/pdf_export.py` combining `build_merged_pdf_filename()` and `resolve_safe_export_path()`, tested in `tests/test_pdf_export.py`.
 - **Streak & Recovery Regression Matrix (`test/v122-cli-and-tracker-matrix`):** Fixed `TopicMasteryRecord` `history` handling in `compute_study_streak()` (`src/study_forge/tracker.py`) and added end-to-end matrix coverage in `tests/test_release_smoke.py`.
 - **Test Suite & CI:** `97` passing `pytest` tests (0 warnings) plus `py_compile app.py` verification in GitHub Actions CI.
+---
+
+# StudyForge v1.23.0
+
+Local-first AI study and exam revision assistant built with Python 3.12, `uv`, Ollama, Pydantic, PyMuPDF, Streamlit, and `pytest`.
+
+## What's New in v1.23.0
+
+- **Bounded `.bak` Retention Pruning (`feat/doctor-backup-retention-prune`):** Added `prune_tracker_backups()` in `src/study_forge/tracker_guard.py` to retain the newest `keep` `.bak` tracker snapshots inside `data_dir` without touching non-backup files, tested in `tests/test_tracker_guard.py`.
+- **CLI Export Path Preview (`feat/cli-export-path-check`):** Added the `export-check` subcommand in `src/study_forge/cli.py` (with `--json` support) to dry-run `prepare_export_destination()` and confirm sanitized `.pdf` paths remain inside the export root, tested in `tests/test_cli_export.py`.
+- **Line-Ending Normalization & Smoke Matrix (`chore/repo-eol-and-smoke-v123`):** Added `.gitattributes` LF/CRLF rules and extended `tests/test_release_smoke.py` with `test_v123_backup_retention_and_export_smoke`.
+- **Test Suite & CI:** `101` passing `pytest` tests (0 warnings) plus `py_compile app.py` verification in GitHub Actions CI.
