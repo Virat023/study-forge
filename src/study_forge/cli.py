@@ -10,7 +10,7 @@ from pathlib import Path
 
 from study_forge.doctor import run_doctor
 from study_forge.pdf_export import prepare_export_destination
-from study_forge.tracker_guard import quarantine_corrupt_tracker
+from study_forge.tracker_guard import prune_tracker_backups, quarantine_corrupt_tracker
 from study_forge.config import get_settings
 from study_forge.evaluation.answer_evaluator import evaluate_answer
 from study_forge.generator.flashcards import (
@@ -96,6 +96,7 @@ def build_parser() -> argparse.ArgumentParser:
     doctor_parser.add_argument("--data-dir", default=None, help="Override StudyForge data directory")
     doctor_parser.add_argument("--json", action="store_true", help="Emit JSON health report")
     doctor_parser.add_argument("--quarantine", action="store_true", help="Save a .bak snapshot if tracker JSON is corrupt")
+    doctor_parser.add_argument("--keep-backups", type=int, default=None, help="Keep only the newest N .bak snapshots in data_dir")
     export_check_parser = subparsers.add_parser("export-check", help="Preview safe resolved PDF export path for a topic")
     export_check_parser.add_argument("topic", help="Topic or pack label to sanitize")
     export_check_parser.add_argument("--out-dir", default="exports", help="Target export root directory")
@@ -201,15 +202,27 @@ def _cmd_doctor(args) -> int:
         or (Path.cwd() / "data")
     )
     report = run_doctor(data_dir)
+    keep_backups = getattr(args, "keep_backups", None)
+    if keep_backups is not None and keep_backups < 0:
+        print("Error: --keep-backups must be >= 0")
+        return 2
+
     backup_path = None
     if getattr(args, "quarantine", False) and report.tracker_corrupt:
         snap = quarantine_corrupt_tracker(Path(report.tracker_file))
         backup_path = str(snap) if snap is not None else None
 
+    pruned_backups: list[str] | None = None
+    if keep_backups is not None:
+        removed = prune_tracker_backups(data_dir, keep=keep_backups)
+        pruned_backups = [str(p) for p in removed]
+
     if getattr(args, "json", False):
         payload = report.to_dict()
         if getattr(args, "quarantine", False):
             payload["quarantine_backup"] = backup_path
+        if pruned_backups is not None:
+            payload["pruned_backups"] = pruned_backups
         print(json.dumps(payload, indent=2))
         return 0
 
@@ -223,6 +236,8 @@ def _cmd_doctor(args) -> int:
         print(f"tracker_error: {report.tracker_error}")
     if backup_path:
         print(f"quarantine_backup: {backup_path}")
+    if pruned_backups is not None:
+        print(f"pruned_backups: {len(pruned_backups)}")
     return 0 if report.healthy else 1
 
 
