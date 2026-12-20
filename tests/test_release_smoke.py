@@ -243,3 +243,46 @@ def test_v127_restore_safety_and_notes_smoke(tmp_path, monkeypatch, capsys):
     notes = pathlib.Path("RELEASE_NOTES.md").read_text(encoding="utf-8")
     assert "# StudyForge v1.26.0" in notes
 
+def test_v128_backups_cli_and_schema_smoke(tmp_path, monkeypatch, capsys):
+    import json
+    import os
+    from study_forge import cli
+
+    data_dir = tmp_path / "data"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("STUDY_FORGE_DATA_DIR", str(data_dir))
+
+    bad_shape = data_dir / "attempts.json.20261220T000001Z.bak"
+    bad_shape.write_text('{"bad": "shape"}', encoding="utf-8")
+    os.utime(bad_shape, (3000, 3000))
+
+    rc_bad = cli.main(["restore", "--json"])
+    assert rc_bad == 2
+    assert json.loads(capsys.readouterr().out)["restored"] is False
+
+    good_bak = data_dir / "attempts.json.20261220T000002Z.bak"
+    good_bak.write_text('[{"topic": "OS", "score": 96.0}]', encoding="utf-8")
+    os.utime(good_bak, (4000, 4000))
+
+    rc_list = cli.main(["backups", "--limit", "1", "--json"])
+    list_payload = json.loads(capsys.readouterr().out)
+    assert rc_list == 0
+    assert list_payload["count"] == 1
+    assert list_payload["backups"][0]["name"] == good_bak.name
+
+    target = data_dir / "attempts.json"
+    target.write_text('[{"topic": "Current", "score": 50.0}]', encoding="utf-8")
+
+    rc_ok = cli.main(["restore", "--backup-current", "--json"])
+    ok_payload = json.loads(capsys.readouterr().out)
+    assert rc_ok == 0
+    assert ok_payload["restored"] is True
+    assert ok_payload["previous_backup"] is not None
+
+    rc_doc = cli.main(["doctor", "--json", "--strict"])
+    assert rc_doc == 0
+    assert json.loads(capsys.readouterr().out)["healthy"] is True
+
+    notes = pathlib.Path("RELEASE_NOTES.md").read_text(encoding="utf-8")
+    assert "# StudyForge v1.27.0" in notes
+
