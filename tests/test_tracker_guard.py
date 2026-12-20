@@ -154,3 +154,19 @@ def test_list_tracker_backups_ordering_and_filtering(tmp_path):
 
     found = list_tracker_backups(data_dir)
     assert found == [newer, older]
+
+def test_restore_latest_backup_rejects_non_list_schema(tmp_path):
+    import pytest
+    from study_forge.tracker_guard import restore_latest_backup
+
+    data_dir = tmp_path / "data"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    bad_shape_bak = data_dir / "attempts.json.20261220T000001Z.bak"
+    bad_shape_bak.write_text('{"topic": "OS"}', encoding="utf-8")
+
+    with pytest.raises(ValueError, match="schema validation"):
+        restore_latest_backup(data_dir)
+
+    restored = restore_latest_backup(data_dir, require_list=False)
+    assert restored == bad_shape_bak
+    assert (data_dir / "attempts.json").read_text(encoding="utf-8") == '{"topic": "OS"}'
