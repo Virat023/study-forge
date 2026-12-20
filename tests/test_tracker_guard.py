@@ -132,3 +132,25 @@ def test_restore_latest_backup_rejects_corrupt_json(tmp_path):
     restored_from = restore_latest_backup(data_dir, validate_json=False)
     assert restored_from == bad_bak
     assert (data_dir / "attempts.json").read_text(encoding="utf-8") == "{not-valid-json"
+
+def test_list_tracker_backups_ordering_and_filtering(tmp_path):
+    import os
+    from study_forge.tracker_guard import list_tracker_backups
+
+    missing_dir = tmp_path / "does_not_exist"
+    assert list_tracker_backups(missing_dir) == []
+
+    data_dir = tmp_path / "data"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    older = data_dir / "attempts.json.20261220T000001Z.bak"
+    newer = data_dir / "attempts.json.20261220T000002Z.bak"
+    other = data_dir / "notes.txt.20261220T000003Z.bak"
+    older.write_text("old", encoding="utf-8")
+    newer.write_text("new", encoding="utf-8")
+    other.write_text("other", encoding="utf-8")
+    os.utime(older, (1000, 1000))
+    os.utime(newer, (2000, 2000))
+    os.utime(other, (3000, 3000))
+
+    found = list_tracker_backups(data_dir)
+    assert found == [newer, older]

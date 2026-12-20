@@ -105,6 +105,19 @@ def prune_tracker_backups(data_dir: Path, keep: int = 5) -> list[Path]:
         removed.append(old_backup)
     return removed
 
+def list_tracker_backups(data_dir: Path, target_name: str = "attempts.json") -> list[Path]:
+    """Return matching *.bak tracker snapshots in data_dir sorted newest-first."""
+    target_dir = Path(data_dir)
+    if not target_dir.exists() or not target_dir.is_dir():
+        return []
+
+    return sorted(
+        (p for p in target_dir.glob(f"{target_name}.*.bak") if p.is_file()),
+        key=lambda p: (p.stat().st_mtime, p.name),
+        reverse=True,
+    )
+
+
 def restore_latest_backup(
     data_dir: Path,
     target_name: str = "attempts.json",
@@ -118,14 +131,7 @@ def restore_latest_backup(
     import shutil
 
     target_dir = Path(data_dir)
-    if not target_dir.exists() or not target_dir.is_dir():
-        return None
-
-    backups = sorted(
-        (p for p in target_dir.glob(f"{target_name}.*.bak") if p.is_file()),
-        key=lambda p: (p.stat().st_mtime, p.name),
-        reverse=True,
-    )
+    backups = list_tracker_backups(target_dir, target_name=target_name)
     if not backups:
         return None
 
