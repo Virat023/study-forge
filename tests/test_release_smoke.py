@@ -125,3 +125,50 @@ def test_v124_doctor_prune_and_export_matrix(tmp_path, monkeypatch, capsys):
     assert "# StudyForge v1.23.0" in notes
     assert pathlib.Path(".gitattributes").exists()
 
+def test_v125_full_recovery_lifecycle_smoke(tmp_path, monkeypatch, capsys):
+    import json
+    import os
+    from study_forge import cli
+    from study_forge.tracker_guard import (
+        prune_tracker_backups,
+        quarantine_corrupt_tracker,
+        restore_latest_backup,
+    )
+
+    data_dir = tmp_path / "data"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("STUDY_FORGE_DATA_DIR", str(data_dir))
+    tracker = data_dir / "attempts.json"
+
+    # Seed valid snapshots, with the newest being healthy
+    old_bak = data_dir / "attempts.json.20261220T000001Z.bak"
+    old_bak.write_text('[{"topic": "Old", "score": 40.0}]', encoding="utf-8")
+    os.utime(old_bak, (1000, 1000))
+
+    good_bak = data_dir / "attempts.json.20261220T000002Z.bak"
+    good_bak.write_text('[{"topic": "OS", "score": 92.0}]', encoding="utf-8")
+    os.utime(good_bak, (2000, 2000))
+
+    # Corrupt active tracker and confirm doctor --json --strict fails
+    tracker.write_text("{corrupt-tracker", encoding="utf-8")
+    rc_bad = cli.main(["doctor", "--json", "--strict"])
+    bad_payload = json.loads(capsys.readouterr().out)
+    assert rc_bad == 1
+    assert bad_payload["healthy"] is False
+
+    # Quarantine corrupt file, prune oldest backup, restore newest healthy snapshot
+    snap = quarantine_corrupt_tracker(tracker)
+    assert snap is not None
+    os.utime(snap, (500, 500))  # ensure quarantine snapshot of bad file is oldest
+    removed = prune_tracker_backups(data_dir, keep=2)
+    assert snap in removed
+
+    restored_from = restore_latest_backup(data_dir)
+    assert restored_from == good_bak
+
+    # Verify doctor --json --strict now passes cleanly
+    rc_ok = cli.main(["doctor", "--json", "--strict"])
+    ok_payload = json.loads(capsys.readouterr().out)
+    assert rc_ok == 0
+    assert ok_payload["healthy"] is True
+
