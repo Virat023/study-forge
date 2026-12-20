@@ -268,3 +268,15 @@ Local-first AI study and exam revision assistant built with Python 3.12, `uv`, O
 - **Collision & Sanitization Metadata in `export-check` (`feat/export-check-overwrite-guard`):** Extended `_cmd_export_check()` in `src/study_forge/cli.py` to report `exists` and `sanitized` flags in both `--json` and text output, tested in `tests/test_cli_export.py`.
 - **Release Gate & Smoke Matrix (`ci/verify-release-notes-and-eol`):** Added `test_v124_doctor_prune_and_export_matrix` in `tests/test_release_smoke.py` covering `doctor --quarantine --keep-backups`, `export-check --json`, `RELEASE_NOTES.md`, and `.gitattributes`.
 - **Test Suite & CI:** `105` passing `pytest` tests (0 warnings) plus `py_compile app.py` verification in GitHub Actions CI.
+---
+
+# StudyForge v1.25.0
+
+Local-first AI study and exam revision assistant built with Python 3.12, `uv`, Ollama, Pydantic, PyMuPDF, Streamlit, and `pytest`.
+
+## What's New in v1.25.0
+
+- **Atomic Backup Restore (`feat/tracker-restore-latest-backup`):** Added `restore_latest_backup()` in `src/study_forge/tracker_guard.py` to atomically restore the newest `*.bak` tracker snapshot via temp file and `os.replace`, returning the backup path used or `None` when none exist, tested in `tests/test_tracker_guard.py`.
+- **Strict Exit Codes in `doctor --json` (`feat/cli-doctor-strict-exit`):** Added `--strict` to `src/study_forge/cli.py` so `study-forge doctor --json --strict` exits with code `1` when unhealthy (default behavior remains `0`), tested in `tests/test_cli_doctor.py`.
+- **Full Recovery Lifecycle Matrix (`test/v125-recovery-and-cli-matrix`):** Added `test_v125_full_recovery_lifecycle_smoke` in `tests/test_release_smoke.py` covering `quarantine_corrupt_tracker()` -> `prune_tracker_backups()` -> `restore_latest_backup()` -> `doctor --json --strict`.
+- **Test Suite & CI:** `109` passing `pytest` tests (0 warnings) plus `py_compile app.py` verification in GitHub Actions CI.
