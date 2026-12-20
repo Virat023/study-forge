@@ -280,3 +280,15 @@ Local-first AI study and exam revision assistant built with Python 3.12, `uv`, O
 - **Strict Exit Codes in `doctor --json` (`feat/cli-doctor-strict-exit`):** Added `--strict` to `src/study_forge/cli.py` so `study-forge doctor --json --strict` exits with code `1` when unhealthy (default behavior remains `0`), tested in `tests/test_cli_doctor.py`.
 - **Full Recovery Lifecycle Matrix (`test/v125-recovery-and-cli-matrix`):** Added `test_v125_full_recovery_lifecycle_smoke` in `tests/test_release_smoke.py` covering `quarantine_corrupt_tracker()` -> `prune_tracker_backups()` -> `restore_latest_backup()` -> `doctor --json --strict`.
 - **Test Suite & CI:** `109` passing `pytest` tests (0 warnings) plus `py_compile app.py` verification in GitHub Actions CI.
+---
+
+# StudyForge v1.26.0
+
+Local-first AI study and exam revision assistant built with Python 3.12, `uv`, Ollama, Pydantic, PyMuPDF, Streamlit, and `pytest`.
+
+## What's New in v1.26.0
+
+- **Backup JSON Validation Guard (`feat/tracker-restore-validation`):** Added `validate_json: bool = True` to `restore_latest_backup()` in `src/study_forge/tracker_guard.py` to reject malformed `.bak` snapshots with `ValueError` before atomic replacement unless opted out, tested in `tests/test_tracker_guard.py`.
+- **`restore` CLI Subcommand (`feat/cli-restore-backup-command`):** Added `study-forge restore` in `src/study_forge/cli.py` with `--target`, `--dry-run`, `--no-validate`, and `--json`, tested in `tests/test_cli_restore.py`.
+- **Restore CLI & Release Notes Matrix (`test/v126-restore-cli-and-notes-matrix`):** Added `test_v126_restore_cli_and_validation_smoke` in `tests/test_release_smoke.py` covering invalid-JSON rejection (`rc == 2`), dry-run preview, atomic restore, `doctor --json --strict`, and `RELEASE_NOTES.md` parity.
+- **Test Suite & CI:** `113` passing `pytest` tests (0 warnings) plus `py_compile app.py` verification in GitHub Actions CI.
