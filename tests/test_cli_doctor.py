@@ -99,3 +99,19 @@ def test_cli_doctor_keep_backups_rejects_negative(tmp_path, monkeypatch, capsys)
     captured = capsys.readouterr()
     assert rc == 2
     assert "--keep-backups must be >= 0" in captured.out
+
+def test_cli_doctor_json_strict_exits_nonzero(tmp_path, monkeypatch, capsys):
+    data_dir = tmp_path / "data"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("STUDY_FORGE_DATA_DIR", str(data_dir))
+    (data_dir / "attempts.json").write_text("{corrupt-json", encoding="utf-8")
+
+    rc_default = cli.main(["doctor", "--json"])
+    payload_default = json.loads(capsys.readouterr().out)
+    assert rc_default == 0
+    assert payload_default["healthy"] is False
+
+    rc_strict = cli.main(["doctor", "--json", "--strict"])
+    payload_strict = json.loads(capsys.readouterr().out)
+    assert rc_strict == 1
+    assert payload_strict["healthy"] is False

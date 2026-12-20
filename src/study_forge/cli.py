@@ -97,6 +97,7 @@ def build_parser() -> argparse.ArgumentParser:
     doctor_parser.add_argument("--json", action="store_true", help="Emit JSON health report")
     doctor_parser.add_argument("--quarantine", action="store_true", help="Save a .bak snapshot if tracker JSON is corrupt")
     doctor_parser.add_argument("--keep-backups", type=int, default=None, help="Keep only the newest N .bak snapshots in data_dir")
+    doctor_parser.add_argument("--strict", action="store_true", help="Exit with code 1 when unhealthy even with --json")
     export_check_parser = subparsers.add_parser("export-check", help="Preview safe resolved PDF export path for a topic")
     export_check_parser.add_argument("topic", help="Topic or pack label to sanitize")
     export_check_parser.add_argument("--out-dir", default="exports", help="Target export root directory")
@@ -224,6 +225,8 @@ def _cmd_doctor(args) -> int:
         if pruned_backups is not None:
             payload["pruned_backups"] = pruned_backups
         print(json.dumps(payload, indent=2))
+        if getattr(args, "strict", False) and not report.healthy:
+            return 1
         return 0
 
     status = "OK" if report.healthy else "DEGRADED"
