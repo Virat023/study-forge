@@ -58,3 +58,29 @@ def test_quarantine_corrupt_tracker_stays_in_dir(tmp_path):
     assert snap.read_text(encoding="utf-8") == "{broken-tracker"
     assert quarantine_corrupt_tracker(data_dir / "missing.json") is None
 
+def test_prune_tracker_backups_keeps_newest(tmp_path):
+    import os
+    from study_forge.tracker_guard import prune_tracker_backups
+
+    data_dir = tmp_path / "data"
+    data_dir.mkdir(parents=True, exist_ok=True)
+
+    created = []
+    for i in range(4):
+        p = data_dir / f"attempts.json.20261220T00000{i}Z.bak"
+        p.write_text(f"backup-{i}", encoding="utf-8")
+        os.utime(p, (1000 + i, 1000 + i))
+        created.append(p)
+
+    # Non-backup file must never be touched
+    attempts = data_dir / "attempts.json"
+    attempts.write_text("[]", encoding="utf-8")
+
+    removed = prune_tracker_backups(data_dir, keep=2)
+    assert removed == [created[1], created[0]]
+    assert not created[0].exists()
+    assert not created[1].exists()
+    assert created[2].exists()
+    assert created[3].exists()
+    assert attempts.exists()
+
