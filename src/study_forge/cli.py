@@ -10,7 +10,7 @@ from pathlib import Path
 
 from study_forge.doctor import run_doctor
 from study_forge.pdf_export import prepare_export_destination
-from study_forge.tracker_guard import prune_tracker_backups, quarantine_corrupt_tracker
+from study_forge.tracker_guard import prune_tracker_backups, quarantine_corrupt_tracker, restore_latest_backup
 from study_forge.config import get_settings
 from study_forge.evaluation.answer_evaluator import evaluate_answer
 from study_forge.generator.flashcards import (
@@ -102,6 +102,11 @@ def build_parser() -> argparse.ArgumentParser:
     export_check_parser.add_argument("topic", help="Topic or pack label to sanitize")
     export_check_parser.add_argument("--out-dir", default="exports", help="Target export root directory")
     export_check_parser.add_argument("--json", action="store_true", help="Emit JSON result")
+    restore_parser = subparsers.add_parser("restore", help="Restore the newest .bak tracker snapshot")
+    restore_parser.add_argument("--target", default="attempts.json", help="Target tracker filename inside data dir")
+    restore_parser.add_argument("--dry-run", action="store_true", help="Preview newest backup without modifying files")
+    restore_parser.add_argument("--no-validate", action="store_true", help="Skip JSON validation on backup before restore")
+    restore_parser.add_argument("--json", action="store_true", help="Emit JSON result")
     subparsers.add_parser("health", help="Check local Ollama server connectivity")
 
     ask_parser = subparsers.add_parser("ask", help="Generate a study explanation or revision prompt")
@@ -275,11 +280,72 @@ def _cmd_export_check(args) -> int:
     return 0
 
 
+def _cmd_restore(args) -> int:
+    data_dir = Path(os.environ.get("STUDY_FORGE_DATA_DIR", "data"))
+    target_name = args.target
+    candidates = sorted(
+        (p for p in data_dir.glob(f"{target_name}.*.bak") if p.is_file()),
+        key=lambda p: (p.stat().st_mtime, p.name),
+        reverse=True,
+    )
+    latest = candidates[0] if candidates else None
+
+    if getattr(args, "dry_run", False):
+        payload = {
+            "dry_run": True,
+            "target": target_name,
+            "backup": str(latest) if latest else None,
+            "found": latest is not None,
+        }
+        if getattr(args, "json", False):
+            print(json.dumps(payload, indent=2))
+        else:
+            print(f"[DRY-RUN] target={target_name} backup={latest}")
+        return 0 if latest else 1
+
+    try:
+        restored = restore_latest_backup(
+            data_dir,
+            target_name=target_name,
+            validate_json=not getattr(args, "no_validate", False),
+        )
+    except ValueError as exc:
+        if getattr(args, "json", False):
+            print(json.dumps({"restored": False, "target": target_name, "error": str(exc)}, indent=2))
+        else:
+            print(f"[ERROR] {exc}")
+        return 2
+
+    if restored is None:
+        if getattr(args, "json", False):
+            print(json.dumps({"restored": False, "target": target_name, "backup": None}, indent=2))
+        else:
+            print(f"[MISS] No .bak snapshot found for {target_name}")
+        return 1
+
+    if getattr(args, "json", False):
+        print(
+            json.dumps(
+                {
+                    "restored": True,
+                    "target": str(data_dir / target_name),
+                    "backup": str(restored),
+                },
+                indent=2,
+            )
+        )
+    else:
+        print(f"[OK] Restored {target_name} from {restored}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     settings = get_settings()
 
+    if args.command == "restore":
+        return _cmd_restore(args)
     if args.command == "export-check":
         return _cmd_export_check(args)
     if args.command == "doctor":
