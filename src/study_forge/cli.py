@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 from study_forge.doctor import run_doctor
+from study_forge.pdf_export import prepare_export_destination
 from study_forge.tracker_guard import quarantine_corrupt_tracker
 from study_forge.config import get_settings
 from study_forge.evaluation.answer_evaluator import evaluate_answer
@@ -95,6 +96,10 @@ def build_parser() -> argparse.ArgumentParser:
     doctor_parser.add_argument("--data-dir", default=None, help="Override StudyForge data directory")
     doctor_parser.add_argument("--json", action="store_true", help="Emit JSON health report")
     doctor_parser.add_argument("--quarantine", action="store_true", help="Save a .bak snapshot if tracker JSON is corrupt")
+    export_check_parser = subparsers.add_parser("export-check", help="Preview safe resolved PDF export path for a topic")
+    export_check_parser.add_argument("topic", help="Topic or pack label to sanitize")
+    export_check_parser.add_argument("--out-dir", default="exports", help="Target export root directory")
+    export_check_parser.add_argument("--json", action="store_true", help="Emit JSON result")
     subparsers.add_parser("health", help="Check local Ollama server connectivity")
 
     ask_parser = subparsers.add_parser("ask", help="Generate a study explanation or revision prompt")
@@ -221,11 +226,33 @@ def _cmd_doctor(args) -> int:
     return 0 if report.healthy else 1
 
 
+def _cmd_export_check(args) -> int:
+    base_dir = Path(args.out_dir)
+    resolved = prepare_export_destination(base_dir, args.topic)
+    if getattr(args, "json", False):
+        print(
+            json.dumps(
+                {
+                    "topic": args.topic,
+                    "base_dir": str(base_dir.resolve()),
+                    "resolved_path": str(resolved),
+                    "filename": resolved.name,
+                },
+                indent=2,
+            )
+        )
+        return 0
+    print(f"[OK] {resolved}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     settings = get_settings()
 
+    if args.command == "export-check":
+        return _cmd_export_check(args)
     if args.command == "doctor":
         return _cmd_doctor(args)
     if args.command == "health":
