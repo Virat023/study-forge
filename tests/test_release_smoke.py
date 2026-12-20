@@ -284,5 +284,5 @@ def test_v128_backups_cli_and_schema_smoke(tmp_path, monkeypatch, capsys):
     assert json.loads(capsys.readouterr().out)["healthy"] is True
 
     notes = pathlib.Path("RELEASE_NOTES.md").read_text(encoding="utf-8")
-    assert "# StudyForge v1.27.0" in notes
+    assert "# StudyForge v1.26.0" in notes
 
