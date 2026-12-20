@@ -206,3 +206,40 @@ def test_v126_restore_cli_and_validation_smoke(tmp_path, monkeypatch, capsys):
     notes = pathlib.Path("RELEASE_NOTES.md").read_text(encoding="utf-8")
     assert "# StudyForge v1.25.0" in notes
 
+def test_v127_restore_safety_and_notes_smoke(tmp_path, monkeypatch, capsys):
+    import json
+    import os
+    from study_forge import cli
+    from study_forge.tracker_guard import list_tracker_backups
+
+    data_dir = tmp_path / "data"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("STUDY_FORGE_DATA_DIR", str(data_dir))
+
+    target = data_dir / "attempts.json"
+    target.write_text('[{"topic": "Active", "score": 55.0}]', encoding="utf-8")
+
+    old_bak = data_dir / "attempts.json.20261220T000001Z.bak"
+    old_bak.write_text('[{"topic": "Older", "score": 40.0}]', encoding="utf-8")
+    os.utime(old_bak, (1000, 1000))
+
+    new_bak = data_dir / "attempts.json.20261220T000002Z.bak"
+    new_bak.write_text('[{"topic": "DBMS", "score": 94.0}]', encoding="utf-8")
+    os.utime(new_bak, (2000, 2000))
+
+    assert list_tracker_backups(data_dir) == [new_bak, old_bak]
+
+    rc_ok = cli.main(["restore", "--backup-current", "--json"])
+    payload = json.loads(capsys.readouterr().out)
+    assert rc_ok == 0
+    assert payload["restored"] is True
+    assert payload["previous_backup"] is not None
+    assert target.read_text(encoding="utf-8") == '[{"topic": "DBMS", "score": 94.0}]'
+
+    rc_doc = cli.main(["doctor", "--json", "--strict"])
+    assert rc_doc == 0
+    assert json.loads(capsys.readouterr().out)["healthy"] is True
+
+    notes = pathlib.Path("RELEASE_NOTES.md").read_text(encoding="utf-8")
+    assert "# StudyForge v1.26.0" in notes
+
