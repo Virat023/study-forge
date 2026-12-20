@@ -105,3 +105,30 @@ def prune_tracker_backups(data_dir: Path, keep: int = 5) -> list[Path]:
         removed.append(old_backup)
     return removed
 
+def restore_latest_backup(data_dir: Path, target_name: str = "attempts.json") -> Path | None:
+    """Restore the newest *.bak tracker snapshot into data_dir/target_name atomically.
+
+    Returns the backup Path that was restored, or None if no matching backup exists.
+    """
+    import os
+    import shutil
+
+    target_dir = Path(data_dir)
+    if not target_dir.exists() or not target_dir.is_dir():
+        return None
+
+    backups = sorted(
+        (p for p in target_dir.glob(f"{target_name}.*.bak") if p.is_file()),
+        key=lambda p: (p.stat().st_mtime, p.name),
+        reverse=True,
+    )
+    if not backups:
+        return None
+
+    latest = backups[0]
+    dest = target_dir / target_name
+    tmp_dest = target_dir / f".{target_name}.restore.tmp"
+    shutil.copy2(latest, tmp_dest)
+    os.replace(tmp_dest, dest)
+    return latest
+
