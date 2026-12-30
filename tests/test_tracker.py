@@ -160,3 +160,25 @@ def test_build_mastery_chart_rows_accepts_record_models():
     assert rows[0]["best_score"] == 95.0
     assert rows[0]["attempts"] == 3
     assert rows[0]["status"] == "Strong"
+
+def test_get_stat_and_streak_normalize_record_and_dict():
+    from datetime import datetime, timezone
+    from study_forge.tracker import TopicMasteryRecord, _get_stat, compute_study_streak
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    rec = TopicMasteryRecord(
+        topic="OS",
+        attempts=2,
+        best_score=90.0,
+        last_score=85.0,
+        average_score=87.5,
+        updated_at=now_iso,
+    )
+
+    assert _get_stat(rec, "average_score", 0.0) == 87.5
+    assert _get_stat({"average_score": 72.0}, "average_score", 0.0) == 72.0
+    assert _get_stat(rec, "missing_field", "fallback") == "fallback"
+
+    streak_rec = compute_study_streak({"OS": rec})
+    streak_dict = compute_study_streak({"OS": {"attempts": 2, "updated_at": now_iso}})
+    assert streak_rec == streak_dict
