@@ -329,3 +329,15 @@ Local-first AI study and exam revision assistant built with Python 3.12, `uv`, O
 - **Backup Pruning CLI (`feat/cli-prune-backups-command`):** Added `study-forge prune-backups` with `--target`, `--keep`, `--dry-run`, and `--json`, tested in `tests/test_cli_prune_backups.py`.
 - **Mastery Chart Record Compatibility & Smoke Matrix (`test/v129-prune-and-schema-flag-matrix`):** Updated `build_mastery_chart_rows()` in `src/study_forge/tracker.py` to support Pydantic `TopicMasteryRecord` objects alongside `dict` entries (tested in `tests/test_tracker.py`), and added `test_v129_prune_and_schema_flag_smoke` in `tests/test_release_smoke.py`.
 - **Test Suite & CI:** `122` passing `pytest` tests (0 warnings) plus `py_compile app.py` verification in GitHub Actions CI.
+---
+
+# StudyForge v1.30.0
+
+Local-first AI study and exam revision assistant built with Python 3.12, `uv`, Ollama, Pydantic, PyMuPDF, Streamlit, and `pytest`.
+
+## What's New in v1.30.0
+
+- **Restore From Snapshot (`feat/cli-restore-from-flag`):** Added `--from` (`from_backup`) to `study-forge restore` in `src/study_forge/cli.py` with path-traversal guards, JSON/schema validation, `--backup-current` parity, and CLI tests in `tests/test_cli_restore.py`.
+- **Tracker Record Normalization (`feat/tracker-record-dict-normalization`):** Added `_get_stat()` in `src/study_forge/tracker.py` to normalize `TopicMasteryRecord` and `dict` stat access across mastery helpers, tested in `tests/test_tracker.py`.
+- **Restore-From & Tracker Smoke Matrix (`test/v130-restore-from-and-tracker-matrix`):** Added `test_v130_restore_from_and_tracker_smoke` in `tests/test_release_smoke.py` covering `prune-backups --dry-run --json`, `restore --from`, `compute_study_streak()`, `doctor --json --strict`, and `RELEASE_NOTES.md` parity.
+- **Test Suite & CI:** `125` passing `pytest` tests (0 warnings) plus `py_compile app.py` verification in GitHub Actions CI.
