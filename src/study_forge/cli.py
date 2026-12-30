@@ -108,6 +108,7 @@ def build_parser() -> argparse.ArgumentParser:
     restore_parser.add_argument("--no-validate", action="store_true", help="Skip JSON validation on backup before restore")
     restore_parser.add_argument("--backup-current", action="store_true", help="Snapshot existing target file before overwriting")
     restore_parser.add_argument("--no-schema-check", action="store_true", help="Allow restoring JSON backups that are not a list of objects")
+    restore_parser.add_argument("--from", dest="from_backup", default=None, help="Specific .bak snapshot filename inside data dir to restore")
     restore_parser.add_argument("--json", action="store_true", help="Emit JSON result")
     backups_parser = subparsers.add_parser("backups", help="List available .bak tracker snapshots")
     backups_parser.add_argument("--target", default="attempts.json", help="Target tracker filename inside data dir")
@@ -369,7 +370,95 @@ def _cmd_backups(args) -> int:
 
 
 def _cmd_restore(args) -> int:
+    import shutil
     data_dir = Path(os.environ.get("STUDY_FORGE_DATA_DIR", "data"))
+    from_backup = getattr(args, "from_backup", None)
+    if from_backup is not None:
+        target_name = getattr(args, "target", "attempts.json")
+        clean_name = Path(from_backup).name
+        if clean_name != from_backup or Path(from_backup).is_absolute():
+            payload = {
+                "restored": False,
+                "target": str(data_dir / target_name),
+                "source_backup": None,
+                "previous_backup": None,
+                "error": f"Invalid backup filename (must stay inside data dir): {from_backup}",
+            }
+            if getattr(args, "json", False):
+                print(json.dumps(payload, indent=2))
+            else:
+                print(f"[ERROR] {payload['error']}")
+            return 2
+
+        chosen_backup = data_dir / clean_name
+        if not chosen_backup.exists() or not chosen_backup.is_file():
+            payload = {
+                "restored": False,
+                "target": str(data_dir / target_name),
+                "source_backup": str(chosen_backup),
+                "previous_backup": None,
+                "error": f"Backup snapshot not found: {clean_name}",
+            }
+            if getattr(args, "json", False):
+                print(json.dumps(payload, indent=2))
+            else:
+                print(f"[ERROR] {payload['error']}")
+            return 2
+
+        if not getattr(args, "no_validate", False):
+            try:
+                parsed_backup = json.loads(chosen_backup.read_text(encoding="utf-8"))
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+                payload = {
+                    "restored": False,
+                    "target": str(data_dir / target_name),
+                    "source_backup": str(chosen_backup),
+                    "previous_backup": None,
+                    "error": f"Backup snapshot failed JSON validation: {exc}",
+                }
+                if getattr(args, "json", False):
+                    print(json.dumps(payload, indent=2))
+                else:
+                    print(f"[ERROR] {payload['error']}")
+                return 2
+            if not getattr(args, "no_schema_check", False) and (
+                not isinstance(parsed_backup, list)
+                or any(not isinstance(item, dict) for item in parsed_backup)
+            ):
+                payload = {
+                    "restored": False,
+                    "target": str(data_dir / target_name),
+                    "source_backup": str(chosen_backup),
+                    "previous_backup": None,
+                    "error": "Backup snapshot failed schema validation (expected list of objects)",
+                }
+                if getattr(args, "json", False):
+                    print(json.dumps(payload, indent=2))
+                else:
+                    print(f"[ERROR] {payload['error']}")
+                return 2
+
+        target_path = data_dir / target_name
+        previous_backup = None
+        if getattr(args, "backup_current", False) and target_path.exists():
+            stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+            prev_path = data_dir / f"{target_name}.{stamp}.bak"
+            shutil.copy2(target_path, prev_path)
+            previous_backup = str(prev_path)
+
+        target_path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(chosen_backup, target_path)
+        payload = {
+            "restored": True,
+            "target": str(target_path),
+            "source_backup": str(chosen_backup),
+            "previous_backup": previous_backup,
+        }
+        if getattr(args, "json", False):
+            print(json.dumps(payload, indent=2))
+        else:
+            print(f"[OK] Restored {chosen_backup.name} -> {target_path}")
+        return 0
     target_name = args.target
     candidates = list_tracker_backups(data_dir, target_name=target_name)
     latest = candidates[0] if candidates else None
