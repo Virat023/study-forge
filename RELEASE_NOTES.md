@@ -317,3 +317,15 @@ Local-first AI study and exam revision assistant built with Python 3.12, `uv`, O
 - **`backups` CLI Subcommand (`feat/cli-backups-list-command`):** Added `study-forge backups` in `src/study_forge/cli.py` with `--target`, `--limit`, and `--json`, tested in `tests/test_cli_backups.py`.
 - **Backups CLI & Schema Matrix (`test/v128-backups-cli-and-notes-matrix`):** Added `test_v128_backups_cli_and_schema_smoke` in `tests/test_release_smoke.py` covering non-list schema rejection (`rc == 2`), `backups --limit 1 --json`, `restore --backup-current --json`, `doctor --json --strict`, and `RELEASE_NOTES.md` parity.
 - **Test Suite & CI:** `119` passing `pytest` tests (0 warnings) plus `py_compile app.py` verification in GitHub Actions CI.
+---
+
+# StudyForge v1.29.0
+
+Local-first AI study and exam revision assistant built with Python 3.12, `uv`, Ollama, Pydantic, PyMuPDF, Streamlit, and `pytest`.
+
+## What's New in v1.29.0
+
+- **Restore Schema Opt-Out (`feat/cli-restore-no-schema-check-flag`):** Added `--no-schema-check` to `study-forge restore` in `src/study_forge/cli.py` (with `--backup-current` parity), tested in `tests/test_cli_restore.py`.
+- **Backup Pruning CLI (`feat/cli-prune-backups-command`):** Added `study-forge prune-backups` with `--target`, `--keep`, `--dry-run`, and `--json`, tested in `tests/test_cli_prune_backups.py`.
+- **Mastery Chart Record Compatibility & Smoke Matrix (`test/v129-prune-and-schema-flag-matrix`):** Updated `build_mastery_chart_rows()` in `src/study_forge/tracker.py` to support Pydantic `TopicMasteryRecord` objects alongside `dict` entries (tested in `tests/test_tracker.py`), and added `test_v129_prune_and_schema_flag_smoke` in `tests/test_release_smoke.py`.
+- **Test Suite & CI:** `122` passing `pytest` tests (0 warnings) plus `py_compile app.py` verification in GitHub Actions CI.
