@@ -286,3 +286,54 @@ def test_v128_backups_cli_and_schema_smoke(tmp_path, monkeypatch, capsys):
     notes = pathlib.Path("RELEASE_NOTES.md").read_text(encoding="utf-8")
     assert "# StudyForge v1.26.0" in notes
 
+def test_v130_restore_from_and_tracker_smoke(tmp_path, monkeypatch, capsys):
+    import json
+    import os
+    from datetime import datetime, timezone
+    from study_forge import cli
+    from study_forge.tracker import TopicMasteryRecord, compute_study_streak
+
+    data_dir = tmp_path / "data"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("STUDY_FORGE_DATA_DIR", str(data_dir))
+
+    older = data_dir / "attempts.json.20261220T000001Z.bak"
+    newer = data_dir / "attempts.json.20261220T000002Z.bak"
+    older.write_text('[{"topic": "OS", "score": 85.0}]', encoding="utf-8")
+    newer.write_text('[{"topic": "DBMS", "score": 95.0}]', encoding="utf-8")
+    os.utime(older, (1000, 1000))
+    os.utime(newer, (2000, 2000))
+
+    rc_dry = cli.main(["prune-backups", "--keep", "1", "--dry-run", "--json"])
+    dry_payload = json.loads(capsys.readouterr().out)
+    assert rc_dry == 0
+    assert dry_payload["dry_run"] is True
+    assert dry_payload["count"] == 1
+    assert len(list(data_dir.glob("*.bak"))) == 2
+
+    rc_from = cli.main(["restore", "--from", older.name, "--json"])
+    from_payload = json.loads(capsys.readouterr().out)
+    assert rc_from == 0
+    assert from_payload["restored"] is True
+    assert (data_dir / "attempts.json").read_text(encoding="utf-8") == '[{"topic": "OS", "score": 85.0}]'
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    rec = TopicMasteryRecord(
+        topic="OS",
+        attempts=2,
+        best_score=90.0,
+        last_score=85.0,
+        average_score=87.5,
+        updated_at=now_iso,
+    )
+    assert compute_study_streak({"OS": rec}) == compute_study_streak(
+        {"OS": {"attempts": 2, "updated_at": now_iso}}
+    )
+
+    rc_doc = cli.main(["doctor", "--json", "--strict"])
+    assert rc_doc == 0
+    assert json.loads(capsys.readouterr().out)["healthy"] is True
+
+    notes = pathlib.Path("RELEASE_NOTES.md").read_text(encoding="utf-8")
+    assert "# StudyForge v1.29.0" in notes
+
