@@ -315,9 +315,9 @@ def build_mastery_chart_rows(
     data = mastery if mastery is not None else load_mastery(settings=settings)
     rows: list[dict[str, object]] = []
     for topic, stats in data.items():
-        avg_score = round(float(stats.get("average_score", 0.0)), 1)
-        best_score = round(float(stats.get("best_score", 0.0)), 1)
-        attempts = int(stats.get("attempts", 0))
+        avg_score = round(float((stats.get("average_score", 0.0) if isinstance(stats, dict) else getattr(stats, "average_score", 0.0))), 1)
+        best_score = round(float(stats.get("best_score", 0.0) if isinstance(stats, dict) else getattr(stats, "best_score", 0.0)), 1)
+        attempts = int(stats.get("attempts", 0) if isinstance(stats, dict) else getattr(stats, "attempts", 0))
         if avg_score < weak_threshold:
             status = "Weak"
         elif avg_score < strong_threshold:

@@ -139,3 +139,24 @@ def test_compute_daily_goal_progress():
     assert compute_daily_goal_progress(2, target=5) == {"attempts_today": 2, "target": 5, "ratio": 0.4, "remaining": 3, "goal_met": False}
     assert compute_daily_goal_progress(5, target=5) == {"attempts_today": 5, "target": 5, "ratio": 1.0, "remaining": 0, "goal_met": True}
     assert compute_daily_goal_progress(8, target=5) == {"attempts_today": 8, "target": 5, "ratio": 1.0, "remaining": 0, "goal_met": True}
+
+def test_build_mastery_chart_rows_accepts_record_models():
+    from study_forge.tracker import TopicMasteryRecord, build_mastery_chart_rows
+
+    rows = build_mastery_chart_rows(
+        {
+            "DBMS": TopicMasteryRecord(
+                topic="DBMS",
+                attempts=3,
+                best_score=95.0,
+                last_score=90.0,
+                average_score=88.5,
+            )
+        }
+    )
+    assert len(rows) == 1
+    assert rows[0]["topic"] == "DBMS"
+    assert rows[0]["average_score"] == 88.5
+    assert rows[0]["best_score"] == 95.0
+    assert rows[0]["attempts"] == 3
+    assert rows[0]["status"] == "Strong"
