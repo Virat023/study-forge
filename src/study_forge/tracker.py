@@ -304,6 +304,10 @@ def export_mastery_json(
     )
     return json.dumps([rec.model_dump() for rec in records], indent=2)
 
+def _get_stat(stats, field: str, default=None):
+    if isinstance(stats, dict):
+        return stats.get(field, default)
+    return getattr(stats, field, default)
 def build_mastery_chart_rows(
     mastery: dict[str, dict] | None = None,
     *,
@@ -315,9 +319,9 @@ def build_mastery_chart_rows(
     data = mastery if mastery is not None else load_mastery(settings=settings)
     rows: list[dict[str, object]] = []
     for topic, stats in data.items():
-        avg_score = round(float((stats.get("average_score", 0.0) if isinstance(stats, dict) else getattr(stats, "average_score", 0.0))), 1)
-        best_score = round(float(stats.get("best_score", 0.0) if isinstance(stats, dict) else getattr(stats, "best_score", 0.0)), 1)
-        attempts = int(stats.get("attempts", 0) if isinstance(stats, dict) else getattr(stats, "attempts", 0))
+        avg_score = round(float(_get_stat(stats, "average_score", 0.0)), 1)
+        best_score = round(float(_get_stat(stats, "best_score", 0.0)), 1)
+        attempts = int(_get_stat(stats, "attempts", 0))
         if avg_score < weak_threshold:
             status = "Weak"
         elif avg_score < strong_threshold:
@@ -364,8 +368,8 @@ def compute_study_streak(
                     attempts_today += 1
             except ValueError:
                 pass
-        for entry in (stats.get("history", []) if isinstance(stats, dict) else getattr(stats, "history", [])) or []:
-            ts = entry.get("timestamp", "") if isinstance(entry, dict) else ""
+        for entry in (_get_stat(stats, "history", []) if isinstance(stats, dict) else getattr(stats, "history", [])) or []:
+            ts = _get_stat(entry, "timestamp", "") if isinstance(entry, dict) else ""
             if isinstance(ts, str) and len(ts) >= 10:
                 try:
                     d = date.fromisoformat(ts[:10])
